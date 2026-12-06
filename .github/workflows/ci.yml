@@ -17,6 +17,12 @@ jobs:
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v7
+      - name: Lint PowerShell
+        if: runner.os == 'Linux'
+        shell: pwsh
+        run: |
+          Install-PSResource -Name PSScriptAnalyzer -Version 1.25.0 -Repository PSGallery -TrustRepository -Reinstall
+          Invoke-ScriptAnalyzer -Path tests -Recurse -Severity Warning, Error -EnableExit
       - uses: actions/setup-dotnet@v6
         with:
           global-json-file: global.json
