@@ -4,6 +4,61 @@ hearth deploys dotfiles from a git repo to a Windows or Linux machine. It reads 
 
 The terms below (Manifest, Module, Placement, State, Plan, Drift, Conflict) are defined in [GLOSSARY.md](GLOSSARY.md).
 
+## Install
+
+Each release on the [Releases page](https://github.com/jinyeow/hearth/releases) has a self-contained `hearth` binary for Windows and Linux. It needs no .NET install. The binary is not signed yet.
+
+### Windows
+
+In PowerShell, set `$version` to the release you want, then download the zip and `SHA256SUMS`:
+
+```powershell
+$version = '0.1.0-rc.1'
+$zip = "hearth-$version-win-x64.zip"
+$base = "https://github.com/jinyeow/hearth/releases/download/v$version"
+Invoke-WebRequest "$base/$zip" -OutFile $zip
+Invoke-WebRequest "$base/SHA256SUMS" -OutFile SHA256SUMS
+```
+
+Check the zip against `SHA256SUMS`. The command stops with an error when they differ:
+
+```powershell
+$expected = ((Get-Content SHA256SUMS) -match " $zip$" -split '\s+')[0]
+if ((Get-FileHash $zip -Algorithm SHA256).Hash -ne $expected) { throw "$zip does not match SHA256SUMS." }
+```
+
+Extract it to `%LOCALAPPDATA%\Programs\hearth` and add that folder to your user PATH:
+
+```powershell
+$folder = Join-Path $env:LOCALAPPDATA 'Programs\hearth'
+Expand-Archive $zip -DestinationPath $folder -Force
+$userPath = [Environment]::GetEnvironmentVariable('Path', 'User')
+if (($userPath -split ';') -notcontains $folder) { [Environment]::SetEnvironmentVariable('Path', "$userPath;$folder", 'User') }
+```
+
+Open a new terminal and run:
+
+```powershell
+hearth --version
+```
+
+If you downloaded the zip in a browser, run `Unblock-File $zip` before you extract it.
+
+### Linux
+
+hearth needs the ICU library (`libicu`). Most distributions install it by default.
+
+```bash
+version=0.1.0-rc.1
+base=https://github.com/jinyeow/hearth/releases/download/v$version
+curl -fsSLO "$base/hearth-$version-linux-x64.tar.gz"
+curl -fsSLO "$base/SHA256SUMS"
+sha256sum --ignore-missing -c SHA256SUMS
+mkdir -p ~/.local/bin
+tar -xzf "hearth-$version-linux-x64.tar.gz" -C ~/.local/bin
+hearth --version
+```
+
 ## Build
 
 hearth needs the .NET SDK version that `global.json` names.
@@ -51,6 +106,7 @@ Put a `hearth.jsonc` at the root of the dotfiles repo. Comments and trailing com
 hearth plan   [module...] [--repo <path>]
 hearth apply  [module...] [--repo <path>] [--force|-f] [--backup]
 hearth import [module...] [--repo <path>]
+hearth --version
 ```
 
 - `plan` shows what `apply` would do and changes nothing.
@@ -59,6 +115,7 @@ hearth import [module...] [--repo <path>]
 - `--force` makes the repo win for Conflicts and for targets not in the State.
 - `--backup` copies each target that `apply` replaces or deletes into a timestamped folder under the State folder.
 - No module names means every Module in the Manifest.
+- `--version` prints `hearth <version>`. It takes no other arguments.
 
 hearth finds the repo from `--repo`, then from `HEARTH_REPO`, then from the nearest `hearth.jsonc` in the current folder or a parent.
 
