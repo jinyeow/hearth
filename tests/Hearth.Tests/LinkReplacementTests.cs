@@ -51,6 +51,31 @@ public class LinkReplacementTests
         AssertCopies(sandbox, repoBefore);
     }
 
+    [Fact]
+    public void ImportThenApply_OverLinksBelowTheTargetFolder_ReplacesThemWithCopies()
+    {
+        Assert.SkipUnless(OperatingSystem.IsLinux(), "This case uses Linux symlinks.");
+        using Sandbox sandbox = new();
+        sandbox.WriteStandardFixture();
+        string nvimTarget = Path.Combine(sandbox.Home, ".config", "nvim");
+        Directory.CreateDirectory(nvimTarget);
+        Directory.CreateSymbolicLink(Path.Combine(nvimTarget, "lua"), Path.Combine(sandbox.Repo, "nvim", "lua"));
+        File.CreateSymbolicLink(Path.Combine(nvimTarget, "init.lua"), Path.Combine(sandbox.Repo, "nvim", "init.lua"));
+        File.Copy(Path.Combine(sandbox.Repo, "git", "gitignore"), Path.Combine(sandbox.Home, ".gitignore"));
+        Dictionary<string, byte[]> repoBefore = sandbox.SnapshotRepo();
+
+        RunResult import = sandbox.Run("import", "--repo", sandbox.Repo);
+        RunResult plan = sandbox.Run("plan", "--repo", sandbox.Repo);
+        RunResult apply = sandbox.Run("apply", "--repo", sandbox.Repo);
+
+        Assert.Equal(0, import.ExitCode);
+        Assert.Equal(
+            "Plan: 0 to add, 3 to modify, 0 to delete, 0 unmanaged, 0 drift, 0 conflict, 1 unchanged.",
+            Sandbox.LastLine(plan.Output));
+        Assert.Equal(0, apply.ExitCode);
+        AssertCopies(sandbox, repoBefore);
+    }
+
     private static void AssertCopies(Sandbox sandbox, Dictionary<string, byte[]> repoBefore)
     {
         Assert.Equal(repoBefore, sandbox.SnapshotRepo());
