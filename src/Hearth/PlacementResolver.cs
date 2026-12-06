@@ -1,0 +1,39 @@
+namespace Hearth;
+
+public static class PlacementResolver
+{
+    public static IReadOnlyList<Placement> Resolve(Manifest manifest, HostEnvironment host)
+    {
+        List<Placement> placements = [];
+        foreach (ModuleDeclaration module in manifest.Modules)
+        {
+            foreach (PlacementDeclaration declaration in module.Placements)
+            {
+                string? target = host.Os == HostOs.Windows ? declaration.WindowsTarget : declaration.LinuxTarget;
+                if (target is null)
+                {
+                    continue;
+                }
+
+                string sourcePath = Path.GetFullPath(Path.Combine(manifest.RepoRoot, declaration.Source));
+                string targetPath = Path.GetFullPath(target.Replace("{home}", host.Home, StringComparison.Ordinal));
+                placements.AddRange(Expand(module.Name, sourcePath, targetPath));
+            }
+        }
+
+        return placements;
+    }
+
+    private static IEnumerable<Placement> Expand(string module, string sourcePath, string targetPath)
+    {
+        if (!Directory.Exists(sourcePath))
+        {
+            return [new Placement(module, sourcePath, targetPath)];
+        }
+
+        return Directory.EnumerateFiles(sourcePath, "*", SearchOption.AllDirectories)
+            .Select(file => Path.GetRelativePath(sourcePath, file))
+            .Order(StringComparer.Ordinal)
+            .Select(relative => new Placement(module, Path.Combine(sourcePath, relative), Path.Combine(targetPath, relative)));
+    }
+}

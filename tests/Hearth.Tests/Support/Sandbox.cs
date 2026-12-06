@@ -44,6 +44,32 @@ public sealed class Sandbox : IDisposable
         WriteRepoFile("hearth.jsonc", content);
     }
 
+    public void WriteStandardFixture()
+    {
+        WriteRepoFile("git/gitignore", "*.log\n");
+        WriteRepoFile("nvim/init.lua", "require('options')\n");
+        WriteRepoFile("nvim/lua/keymaps.lua", "-- keymaps\n");
+        WriteRepoFile("nvim/lua/options.lua", "vim.o.number = true\n");
+        WriteManifest("""
+            {
+              "version": 1,
+              "modules": {
+                "git": [
+                  { "source": "git/gitignore", "target": "{home}/.gitignore" },
+                ],
+                "neovim": [
+                  { "source": "nvim", "target": "{home}/.config/nvim" },
+                ],
+              },
+            }
+            """);
+    }
+
+    public static string HomePath(params string[] parts)
+    {
+        return Path.Combine(["~", .. parts]);
+    }
+
     public RunResult Run(params string[] args)
     {
         using StringWriter output = new();

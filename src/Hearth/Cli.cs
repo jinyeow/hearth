@@ -9,13 +9,20 @@ public static class Cli
         try
         {
             CommandLine commandLine = CommandLine.Parse(args, Verbs);
-            ManifestLoader.Load(RepoLocator.FindManifest(commandLine.Repo, host));
-            return 0;
+            Manifest manifest = ManifestLoader.Load(RepoLocator.FindManifest(commandLine.Repo, host));
+            return commandLine.Verb == "plan" ? RunPlan(manifest, host) : 0;
         }
         catch (HearthException exception)
         {
             host.Error.WriteLine($"error: {exception.Message}");
             return 1;
         }
+    }
+
+    private static int RunPlan(Manifest manifest, HostEnvironment host)
+    {
+        Plan plan = Plan.Create(PlacementResolver.Resolve(manifest, host));
+        PlanPrinter.Write(plan, manifest, host);
+        return plan.HasChanges ? 2 : 0;
     }
 }
