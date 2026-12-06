@@ -63,11 +63,18 @@ function New-Fixture
         New-Item -ItemType Directory -Path $folder -Force | Out-Null
     }
 
-    Write-RepoFile -Fixture $fixture -RelativePath 'git/gitignore' -Content "*.log`n"
-    Write-RepoFile -Fixture $fixture -RelativePath 'nvim/init.lua' -Content "require('options')`n"
-    Write-RepoFile -Fixture $fixture -RelativePath 'nvim/lua/keymaps.lua' -Content "-- keymaps`n"
-    Write-RepoFile -Fixture $fixture -RelativePath 'nvim/lua/options.lua' -Content "vim.o.number = true`n"
-    Write-RepoFile -Fixture $fixture -RelativePath 'hearth.jsonc' -Content @'
+    $repoFile = @{ Fixture = $fixture; RelativePath = 'git/gitignore'; Content = "*.log`n" }
+    Write-RepoFile @repoFile
+    $repoFile = @{ Fixture = $fixture; RelativePath = 'nvim/init.lua'; Content = "require('options')`n" }
+    Write-RepoFile @repoFile
+    $repoFile = @{ Fixture = $fixture; RelativePath = 'nvim/lua/keymaps.lua'; Content = "-- keymaps`n" }
+    Write-RepoFile @repoFile
+    $repoFile = @{ Fixture = $fixture; RelativePath = 'nvim/lua/options.lua'; Content = "vim.o.number = true`n" }
+    Write-RepoFile @repoFile
+    $manifest = @{
+        Fixture = $fixture
+        RelativePath = 'hearth.jsonc'
+        Content = @'
 {
   "version": 1,
   "modules": {
@@ -76,6 +83,8 @@ function New-Fixture
   },
 }
 '@
+    }
+    Write-RepoFile @manifest
     return $fixture
 }
 
@@ -495,7 +504,10 @@ function Test-Ac12
 {
     Start-Criterion 'AC12' 'per-OS targets and path tokens'
     $fixture = New-Fixture
-    Write-RepoFile -Fixture $fixture -RelativePath 'hearth.jsonc' -Content @'
+    $manifest = @{
+        Fixture = $fixture
+        RelativePath = 'hearth.jsonc'
+        Content = @'
 {
   "version": 1,
   "modules": {
@@ -510,10 +522,14 @@ function Test-Ac12
   },
 }
 '@
+    }
+    Write-RepoFile @manifest
     $plan = Invoke-Hearth -Fixture $fixture -Arguments @('plan')
     $xdgConfig = Join-Path $fixture.Root 'xdg-config'
-    $xdgPlan = Invoke-Hearth -Fixture $fixture -Arguments @('plan') -Environment @{ XDG_CONFIG_HOME = $xdgConfig }
-    $emptyPlan = Invoke-Hearth -Fixture $fixture -Arguments @('plan') -Environment @{ XDG_CONFIG_HOME = '' }
+    $xdgRun = @{ Fixture = $fixture; Arguments = @('plan'); Environment = @{ XDG_CONFIG_HOME = $xdgConfig } }
+    $xdgPlan = Invoke-Hearth @xdgRun
+    $emptyRun = @{ Fixture = $fixture; Arguments = @('plan'); Environment = @{ XDG_CONFIG_HOME = '' } }
+    $emptyPlan = Invoke-Hearth @emptyRun
     Assert-Check 'plan exits 2' ($plan.ExitCode -eq 2) "exit=$($plan.ExitCode)"
     Assert-Check '{home} resolves to the home folder' (Test-PlanLine $plan.Output 'add' (Get-HomeDisplay 'home-file')) 'home-file'
     Assert-Check '{config} falls back to {home}/.config' (Test-PlanLine $plan.Output 'add' (Get-HomeDisplay '.config/config-file')) 'config-file'
@@ -537,7 +553,8 @@ function Test-Ac12
         foreach ($token in @('{localappdata}', '{appdata}', '{documents}'))
         {
             $tokenFixture = New-Fixture
-            Write-RepoFile -Fixture $tokenFixture -RelativePath 'hearth.jsonc' -Content "{ `"version`": 1, `"modules`": { `"git`": [ { `"source`": `"git/gitignore`", `"target`": `"$token/file`" } ] } }"
+            $manifest = @{ Fixture = $tokenFixture; RelativePath = 'hearth.jsonc'; Content = "{ `"version`": 1, `"modules`": { `"git`": [ { `"source`": `"git/gitignore`", `"target`": `"$token/file`" } ] } }" }
+            Write-RepoFile @manifest
             $run = Invoke-Hearth -Fixture $tokenFixture -Arguments @('plan')
             Assert-Check "$token in a Linux target is a Manifest error" ($run.ExitCode -eq 1 -and $run.Error.Contains('hearth.jsonc') -and $run.Error.Contains('modules.git[0]') -and $run.Error.Contains($token)) "exit=$($run.ExitCode)"
         }
@@ -555,7 +572,8 @@ function Test-Ac13
         foreach ($verb in @('plan', 'apply', 'import'))
         {
             $fixture = New-Fixture
-            Write-RepoFile -Fixture $fixture -RelativePath 'hearth.jsonc' -Content $case.Manifest
+            $manifest = @{ Fixture = $fixture; RelativePath = 'hearth.jsonc'; Content = $case.Manifest }
+            Write-RepoFile @manifest
             $homeBefore = Get-Snapshot $fixture.Home
             $stateBefore = Get-Snapshot $fixture.State
             $run = Invoke-Hearth -Fixture $fixture -Arguments @($verb)
@@ -602,7 +620,8 @@ function Test-Ac15
     Assert-Check 'real State folder unchanged by the whole run' ((Get-Snapshot $RealState) -eq $RealStateBefore) $RealState
     foreach ($variable in @('HEARTH_HOME', 'HEARTH_STATE'))
     {
-        $run = Invoke-Hearth -Fixture $fixture -Arguments @('plan') -Environment @{ $variable = 'relative/folder' }
+        $relativeRun = @{ Fixture = $fixture; Arguments = @('plan'); Environment = @{ $variable = 'relative/folder' } }
+        $run = Invoke-Hearth @relativeRun
         Assert-Check "relative $variable exits 1" ($run.ExitCode -eq 1 -and $run.Error.Contains("$variable must be an absolute path")) "exit=$($run.ExitCode)"
     }
 }
@@ -656,7 +675,13 @@ try
     Test-Ac12
     Test-Ac13
     Test-Ac14
-    Test-Ac15 -RealHomeBefore $realHomeBefore -RealStateBefore $realStateBefore -RealHome $realHome -RealState $realState
+    $realFolders = @{
+        RealHomeBefore = $realHomeBefore
+        RealStateBefore = $realStateBefore
+        RealHome = $realHome
+        RealState = $realState
+    }
+    Test-Ac15 @realFolders
 }
 finally
 {
