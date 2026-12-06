@@ -1,0 +1,64 @@
+name: release
+
+on:
+  push:
+    tags:
+      - 'v*'
+
+permissions:
+  contents: read
+
+jobs:
+  tag:
+    runs-on: ubuntu-latest
+    outputs:
+      version: ${{ steps.version.outputs.version }}
+    steps:
+      - id: version
+        env:
+          TAG: ${{ github.ref_name }}
+        run: |
+          semver='^v(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)(-[0-9A-Za-z-]+(\.[0-9A-Za-z-]+)*)?$'
+          if [[ ! "$TAG" =~ $semver ]]; then
+            echo "::error::The tag '$TAG' is not vMAJOR.MINOR.PATCH with an optional pre-release suffix such as -rc.1."
+            exit 1
+          fi
+          echo "version=${TAG#v}" >> "$GITHUB_OUTPUT"
+
+  build:
+    needs: tag
+    strategy:
+      matrix:
+        include:
+          - os: windows-latest
+            rid: win-x64
+          - os: ubuntu-latest
+            rid: linux-x64
+    runs-on: ${{ matrix.os }}
+    env:
+      VERSION: ${{ needs.tag.outputs.version }}
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-dotnet@v6
+        with:
+          global-json-file: global.json
+      - run: dotnet build -warnaserror
+      - run: dotnet test --no-build
+      - run: dotnet publish src/Hearth -c Release -r ${{ matrix.rid }} --self-contained -p:PublishSingleFile=true -p:Version="$VERSION" -o bin/publish
+      - run: ./tests/Acceptance/Test-Acceptance.ps1 -Hearth bin/publish/${{ runner.os == 'Windows' && 'hearth.exe' || 'hearth' }}
+        shell: pwsh
+      - if: runner.os == 'Windows'
+        run: Compress-Archive -Path bin/publish/hearth.exe -DestinationPath "hearth-$env:VERSION-win-x64.zip"
+        shell: pwsh
+      - if: runner.os == 'Linux'
+        run: tar -czf "hearth-$VERSION-linux-x64.tar.gz" -C bin/publish hearth
+      - uses: actions/upload-artifact@v7
+        with:
+          name: hearth-${{ matrix.rid }}
+          path: hearth-${{ env.VERSION }}-${{ matrix.rid }}.*
+          if-no-files-found: error
