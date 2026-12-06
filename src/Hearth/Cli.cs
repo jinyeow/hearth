@@ -10,7 +10,12 @@ public static class Cli
         {
             CommandLine commandLine = CommandLine.Parse(args, Verbs);
             Manifest manifest = ManifestLoader.Load(RepoLocator.FindManifest(commandLine.Repo, host));
-            return commandLine.Verb == "plan" ? RunPlan(manifest, host) : 0;
+            return commandLine.Verb switch
+            {
+                "plan" => RunPlan(manifest, host),
+                "apply" => RunApply(manifest, host),
+                _ => 0,
+            };
         }
         catch (HearthException exception)
         {
@@ -21,8 +26,17 @@ public static class Cli
 
     private static int RunPlan(Manifest manifest, HostEnvironment host)
     {
-        Plan plan = Plan.Create(PlacementResolver.Resolve(manifest, host));
+        Plan plan = Plan.Create(PlacementResolver.Resolve(manifest, host), State.Load(manifest.RepoRoot, host), host.Os);
         PlanPrinter.Write(plan, manifest, host);
         return plan.HasChanges ? 2 : 0;
+    }
+
+    private static int RunApply(Manifest manifest, HostEnvironment host)
+    {
+        State state = State.Load(manifest.RepoRoot, host);
+        Plan plan = Plan.Create(PlacementResolver.Resolve(manifest, host), state, host.Os);
+        PlanPrinter.Write(plan, manifest, host);
+        Applier.Apply(plan, manifest, state, host);
+        return 0;
     }
 }

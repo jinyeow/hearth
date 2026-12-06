@@ -1,3 +1,5 @@
+using System.Text.Json;
+
 namespace Hearth.Tests.Support;
 
 public sealed class Sandbox : IDisposable
@@ -72,6 +74,29 @@ public sealed class Sandbox : IDisposable
               },
             }
             """);
+    }
+
+    public IEnumerable<(string Source, string Target)> StandardFixtureFiles()
+    {
+        yield return (Path.Combine(Repo, "git", "gitignore"), Path.Combine(Home, ".gitignore"));
+        foreach (string relative in new[] { "init.lua", Path.Combine("lua", "keymaps.lua"), Path.Combine("lua", "options.lua") })
+        {
+            yield return (Path.Combine(Repo, "nvim", relative), Path.Combine(Home, ".config", "nvim", relative));
+        }
+    }
+
+    public int ReadStateEntryCount()
+    {
+        using JsonDocument state = JsonDocument.Parse(File.ReadAllText(Path.Combine(State, "state.json")));
+        return state.RootElement.GetProperty("entries").GetArrayLength();
+    }
+
+    public void AssertNoLinks()
+    {
+        foreach (string path in Directory.EnumerateFileSystemEntries(Home, "*", SearchOption.AllDirectories))
+        {
+            Assert.Null(new FileInfo(path).LinkTarget);
+        }
     }
 
     public static string HomePath(params string[] parts)
