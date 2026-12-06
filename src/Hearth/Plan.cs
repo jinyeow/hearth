@@ -32,8 +32,8 @@ public sealed record Plan(IReadOnlyList<PlanEntry> Entries)
         return new Plan(entries);
     }
 
-    public IReadOnlyList<PlanEntry> Overridable =>
-        Entries.Where(entry => entry.Action is PlanAction.Unmanaged or PlanAction.Conflict).ToList();
+    public IReadOnlyList<PlanEntry> Replaced =>
+        Entries.Where(entry => entry.Action is PlanAction.Modify or PlanAction.Delete).ToList();
 
     public Plan RepoWins()
     {

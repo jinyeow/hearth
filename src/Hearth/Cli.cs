@@ -55,11 +55,6 @@ public static class Cli
     {
         if (commandLine.Force)
         {
-            if (commandLine.Backup)
-            {
-                Applier.BackUp(plan.Overridable, host);
-            }
-
             plan = plan.RepoWins();
         }
 
@@ -67,6 +62,11 @@ public static class Cli
         if (plan.HasConflict)
         {
             return 3;
+        }
+
+        if (commandLine.Backup)
+        {
+            Applier.BackUp(plan.Replaced, host);
         }
 
         Applier.Apply(plan, manifest, state, host);

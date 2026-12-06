@@ -60,6 +60,24 @@ public class ForceTests
         Assert.Equal(3, sandbox.ReadStateEntryCount());
     }
 
+    [Fact]
+    public void ApplyBackup_WithoutForce_BacksUpEachReplacedOrDeletedTarget()
+    {
+        using Sandbox sandbox = new();
+        sandbox.ApplyStandardFixture();
+        sandbox.WriteRepoFile("git/gitignore", "*.log\n*.tmp\n");
+        File.Delete(Path.Combine(sandbox.Repo, "nvim", "lua", "options.lua"));
+
+        RunResult apply = sandbox.Run("apply", "--backup", "--repo", sandbox.Repo);
+
+        Assert.Equal(0, apply.ExitCode);
+        string[] backups = Directory.EnumerateFiles(Path.Combine(sandbox.State, "backups"), "*", SearchOption.AllDirectories)
+            .Select(File.ReadAllText)
+            .Order(StringComparer.Ordinal)
+            .ToArray();
+        Assert.Equal(["*.log\n", "vim.o.number = true\n"], backups);
+    }
+
     private static Sandbox ArrangeConflict()
     {
         Sandbox sandbox = new();
