@@ -29,6 +29,10 @@ public sealed record CommandLine(string Verb, string? Repo, bool Force, bool Bac
             {
                 backup = true;
             }
+            else if (arg == "--version")
+            {
+                throw new HearthException($"--version takes no other arguments. {Usage(verbs)}");
+            }
             else if (arg.StartsWith('-'))
             {
                 throw new HearthException($"Unknown option '{arg}'. {Usage(verbs)}");
