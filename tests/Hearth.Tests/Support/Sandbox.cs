@@ -76,6 +76,13 @@ public sealed class Sandbox : IDisposable
             """);
     }
 
+    public void ApplyStandardFixture()
+    {
+        WriteStandardFixture();
+        RunResult apply = Run("apply", "--repo", Repo);
+        Assert.Equal(0, apply.ExitCode);
+    }
+
     public IEnumerable<(string Source, string Target)> StandardFixtureFiles()
     {
         yield return (Path.Combine(Repo, "git", "gitignore"), Path.Combine(Home, ".gitignore"));
@@ -97,6 +104,11 @@ public sealed class Sandbox : IDisposable
         {
             Assert.Null(new FileInfo(path).LinkTarget);
         }
+    }
+
+    public static string LastLine(string output)
+    {
+        return output.ReplaceLineEndings("\n").TrimEnd('\n').Split('\n')[^1];
     }
 
     public static string HomePath(params string[] parts)

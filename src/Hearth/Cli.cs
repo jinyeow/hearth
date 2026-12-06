@@ -28,6 +28,11 @@ public static class Cli
     {
         Plan plan = Plan.Create(PlacementResolver.Resolve(manifest, host), State.Load(manifest.RepoRoot, host), host.Os);
         PlanPrinter.Write(plan, manifest, host);
+        if (plan.HasConflict)
+        {
+            return 3;
+        }
+
         return plan.HasChanges ? 2 : 0;
     }
 
@@ -36,6 +41,11 @@ public static class Cli
         State state = State.Load(manifest.RepoRoot, host);
         Plan plan = Plan.Create(PlacementResolver.Resolve(manifest, host), state, host.Os);
         PlanPrinter.Write(plan, manifest, host);
+        if (plan.HasConflict)
+        {
+            return 3;
+        }
+
         Applier.Apply(plan, manifest, state, host);
         return 0;
     }

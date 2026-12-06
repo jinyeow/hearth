@@ -3,6 +3,9 @@ namespace Hearth;
 public enum PlanAction
 {
     Add,
+    Modify,
+    Drift,
+    Conflict,
     Unchanged,
 }
 
@@ -10,7 +13,9 @@ public sealed record PlanEntry(Placement Placement, PlanAction Action);
 
 public sealed record Plan(IReadOnlyList<PlanEntry> Entries)
 {
-    public bool HasChanges => Entries.Any(entry => entry.Action != PlanAction.Unchanged);
+    public bool HasConflict => Entries.Any(entry => entry.Action == PlanAction.Conflict);
+
+    public bool HasChanges => Entries.Any(entry => entry.Action is not (PlanAction.Unchanged or PlanAction.Drift));
 
     public static Plan Create(IReadOnlyList<Placement> placements, State state, HostOs os)
     {
@@ -24,8 +29,20 @@ public sealed record Plan(IReadOnlyList<PlanEntry> Entries)
 
     private static PlanAction Classify(Placement placement, State state, HostOs os)
     {
-        return File.Exists(placement.TargetPath) && state.Find(placement.TargetPath, os) is not null
-            ? PlanAction.Unchanged
-            : PlanAction.Add;
+        StateEntry? recorded = state.Find(placement.TargetPath, os);
+        if (!File.Exists(placement.TargetPath) || recorded is null)
+        {
+            return PlanAction.Add;
+        }
+
+        bool sourceChanged = ContentHash.OfFile(placement.SourcePath) != recorded.Sha256;
+        bool targetChanged = ContentHash.OfFile(placement.TargetPath) != recorded.Sha256;
+        return (sourceChanged, targetChanged) switch
+        {
+            (false, false) => PlanAction.Unchanged,
+            (true, false) => PlanAction.Modify,
+            (false, true) => PlanAction.Drift,
+            (true, true) => PlanAction.Conflict,
+        };
     }
 }

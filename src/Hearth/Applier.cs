@@ -1,5 +1,3 @@
-using System.Security.Cryptography;
-
 namespace Hearth;
 
 public static class Applier
@@ -9,11 +7,11 @@ public static class Applier
     public static void Apply(Plan plan, Manifest manifest, State state, HostEnvironment host)
     {
         State current = state;
-        foreach (PlanEntry entry in plan.Entries.Where(entry => entry.Action == PlanAction.Add))
+        foreach (PlanEntry entry in plan.Entries.Where(entry => entry.Action is PlanAction.Add or PlanAction.Modify))
         {
             Placement placement = entry.Placement;
             byte[] content = File.ReadAllBytes(placement.SourcePath);
-            string hash = Convert.ToHexStringLower(SHA256.HashData(content));
+            string hash = ContentHash.Of(content);
             StoreContent(hash, content, host);
             TargetWriter.Write(placement.TargetPath, content);
             string source = Path.GetRelativePath(manifest.RepoRoot, placement.SourcePath).Replace('\\', '/');
