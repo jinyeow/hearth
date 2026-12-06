@@ -16,7 +16,11 @@ public static class PlacementResolver
                 }
 
                 string sourcePath = Path.GetFullPath(Path.Combine(manifest.RepoRoot, declaration.Source));
-                string targetPath = Path.GetFullPath(target.Replace("{home}", host.Home, StringComparison.Ordinal));
+                string resolved = PathTokens.Resolve(
+                    target,
+                    host,
+                    token => new HearthException($"{manifest.Path}: {declaration.Describe()}: the token '{token}' in target '{target}' is not defined on {host.Os}."));
+                string targetPath = Path.GetFullPath(resolved);
                 placements.AddRange(Expand(module.Name, sourcePath, targetPath));
             }
         }

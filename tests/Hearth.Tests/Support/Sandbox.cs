@@ -11,6 +11,9 @@ public sealed class Sandbox : IDisposable
         Home = Path.Combine(Root, "home");
         State = Path.Combine(Root, "state");
         CurrentDirectory = Path.Combine(Root, "cwd");
+        LocalAppData = Path.Combine(Root, "localappdata");
+        AppData = Path.Combine(Root, "appdata");
+        Documents = Path.Combine(Root, "documents");
         Directory.CreateDirectory(Repo);
         Directory.CreateDirectory(Home);
         Directory.CreateDirectory(State);
@@ -26,6 +29,12 @@ public sealed class Sandbox : IDisposable
     public string State { get; }
 
     public string CurrentDirectory { get; set; }
+
+    public string LocalAppData { get; }
+
+    public string AppData { get; }
+
+    public string Documents { get; }
 
     public void SetEnvironmentVariable(string name, string value)
     {
@@ -80,6 +89,9 @@ public sealed class Sandbox : IDisposable
             StateDirectory: State,
             CurrentDirectory: CurrentDirectory,
             EnvironmentVariables: new Dictionary<string, string>(environmentVariables),
+            KnownFolders: OperatingSystem.IsWindows()
+                ? new Dictionary<string, string> { ["localappdata"] = LocalAppData, ["appdata"] = AppData, ["documents"] = Documents }
+                : new Dictionary<string, string>(),
             Output: output,
             Error: error);
         int exitCode = Cli.Run(args, host);

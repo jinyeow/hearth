@@ -28,7 +28,7 @@
           "type": "string"
         },
         "target": {
-          "description": "One target path for both OSes, or a path per OS. A missing OS key means the placement does not exist on that OS.",
+          "description": "One target path for both OSes, or a path per OS. A missing OS key means the placement does not exist on that OS. Paths can use the tokens {home} and {config} on both OSes, and {localappdata}, {appdata} and {documents} on Windows only.",
           "oneOf": [
             { "type": "string" },
             {

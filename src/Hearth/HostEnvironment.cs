@@ -14,6 +14,7 @@ public sealed record HostEnvironment(
     string StateDirectory,
     string CurrentDirectory,
     IReadOnlyDictionary<string, string> EnvironmentVariables,
+    IReadOnlyDictionary<string, string> KnownFolders,
     TextWriter Output,
     TextWriter Error)
 {
@@ -33,8 +34,24 @@ public sealed record HostEnvironment(
             ResolveStateDirectory(os, home, variables),
             Environment.CurrentDirectory,
             variables,
+            ResolveKnownFolders(os),
             Console.Out,
             Console.Error);
+    }
+
+    private static Dictionary<string, string> ResolveKnownFolders(HostOs os)
+    {
+        if (os != HostOs.Windows)
+        {
+            return [];
+        }
+
+        return new Dictionary<string, string>
+        {
+            ["localappdata"] = Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
+            ["appdata"] = Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData),
+            ["documents"] = Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments),
+        };
     }
 
     private static string ResolveStateDirectory(HostOs os, string home, Dictionary<string, string> variables)

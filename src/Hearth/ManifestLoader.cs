@@ -1,13 +1,10 @@
 using System.Text.Json;
-using System.Text.RegularExpressions;
 
 namespace Hearth;
 
-public static partial class ManifestLoader
+public static class ManifestLoader
 {
     public const int SupportedVersion = 1;
-
-    private static readonly HashSet<string> KnownTokens = ["home"];
 
     private static readonly JsonDocumentOptions DocumentOptions = new()
     {
@@ -143,11 +140,11 @@ public static partial class ManifestLoader
 
     private static void RequireKnownTokens(string manifestPath, PlacementDeclaration declaration, string path)
     {
-        foreach (Match match in TokenPattern().Matches(path))
+        foreach (string token in PathTokens.Find(path))
         {
-            if (!KnownTokens.Contains(match.Groups[1].Value))
+            if (!PathTokens.Known.Contains(token))
             {
-                throw Error(manifestPath, $"{declaration.Describe()}: unknown token '{match.Value}' in target '{path}'.");
+                throw Error(manifestPath, $"{declaration.Describe()}: unknown token '{{{token}}}' in target '{path}'.");
             }
         }
     }
@@ -156,7 +153,4 @@ public static partial class ManifestLoader
     {
         return new HearthException($"{manifestPath}: {message}");
     }
-
-    [GeneratedRegex(@"\{([^{}]*)\}")]
-    private static partial Regex TokenPattern();
 }
