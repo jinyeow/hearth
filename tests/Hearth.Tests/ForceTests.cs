@@ -15,6 +15,8 @@ public class ForceTests
         using Sandbox unmanaged = new();
         unmanaged.WriteStandardFixture();
         File.WriteAllText(Path.Combine(unmanaged.Home, ".gitignore"), EditedTarget);
+        Assert.Equal(3, unmanaged.Run("apply", "--repo", unmanaged.Repo).ExitCode);
+        Assert.Equal(3, unmanaged.ReadStateEntryCount());
 
         RunResult force = forced.Run("apply", "--force", "--repo", forced.Repo);
         RunResult forceBackup = backedUp.Run("apply", "--force", "--backup", "--repo", backedUp.Repo);
