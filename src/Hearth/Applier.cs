@@ -30,7 +30,7 @@ public static class Applier
             string hash = ContentHash.Of(content);
             StoreContent(hash, content, host);
             Links.RemoveAbove(placement);
-            TargetWriter.Write(placement.TargetPath, content);
+            TargetWriter.Write(placement.TargetPath, content, TargetWriter.ModeOf(placement.SourcePath));
             current = current.With(Record(placement, manifest, hash), host.Os);
             current.Save(host);
         }
@@ -70,7 +70,7 @@ public static class Applier
     {
         string relative = Path.GetRelativePath(Path.GetPathRoot(target)!, target);
         string root = Path.GetPathRoot(target)!.TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar, ':');
-        TargetWriter.Write(Path.Combine(backupFolder, root, relative), File.ReadAllBytes(target));
+        TargetWriter.Write(Path.Combine(backupFolder, root, relative), File.ReadAllBytes(target), TargetWriter.PrivateFile);
     }
 
     private static StateEntry Record(Placement placement, Manifest manifest, string hash)
@@ -84,7 +84,7 @@ public static class Applier
         string path = Path.Combine(host.StateDirectory, ContentFolderName, hash);
         if (!File.Exists(path))
         {
-            TargetWriter.Write(path, content);
+            TargetWriter.Write(path, content, TargetWriter.PrivateFile);
         }
     }
 }

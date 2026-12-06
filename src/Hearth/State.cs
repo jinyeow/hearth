@@ -72,6 +72,6 @@ public sealed record State(int Version, string Repo, IReadOnlyList<StateEntry> E
     public void Save(HostEnvironment host)
     {
         string path = Path.Combine(host.StateDirectory, FileName);
-        TargetWriter.Write(path, JsonSerializer.SerializeToUtf8Bytes(this, SerializerOptions));
+        TargetWriter.Write(path, JsonSerializer.SerializeToUtf8Bytes(this, SerializerOptions), TargetWriter.PrivateFile);
     }
 }

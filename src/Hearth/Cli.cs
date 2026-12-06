@@ -70,6 +70,7 @@ public static class Cli
             return 3;
         }
 
+        TargetWriter.CreatePrivateFolder(host.StateDirectory);
         if (commandLine.Backup)
         {
             Applier.BackUp(plan.Replaced, host);
@@ -81,6 +82,7 @@ public static class Cli
 
     private static int RunImport(Plan plan, Manifest manifest, State state, HostEnvironment host)
     {
+        TargetWriter.CreatePrivateFolder(host.StateDirectory);
         IReadOnlyList<Placement> imported = Applier.Import(plan, manifest, state, host);
         foreach (Placement placement in imported)
         {

@@ -2,7 +2,23 @@ namespace Hearth;
 
 public static class TargetWriter
 {
-    public static void Write(string path, byte[] content)
+    public const UnixFileMode PrivateFile = UnixFileMode.UserRead | UnixFileMode.UserWrite;
+
+    public static UnixFileMode ModeOf(string path)
+    {
+        return OperatingSystem.IsWindows() ? default : File.GetUnixFileMode(path);
+    }
+
+    public static void CreatePrivateFolder(string path)
+    {
+        Directory.CreateDirectory(path);
+        if (!OperatingSystem.IsWindows())
+        {
+            File.SetUnixFileMode(path, UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.UserExecute);
+        }
+    }
+
+    public static void Write(string path, byte[] content, UnixFileMode mode)
     {
         string folder = Path.GetDirectoryName(path)!;
         Directory.CreateDirectory(folder);
@@ -10,6 +26,11 @@ public static class TargetWriter
         try
         {
             File.WriteAllBytes(temporary, content);
+            if (!OperatingSystem.IsWindows())
+            {
+                File.SetUnixFileMode(temporary, mode);
+            }
+
             File.Move(temporary, path, overwrite: true);
         }
         catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
