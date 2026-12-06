@@ -22,7 +22,9 @@ jobs:
         shell: pwsh
         run: |
           Install-PSResource -Name PSScriptAnalyzer -Version 1.25.0 -Repository PSGallery -TrustRepository -Reinstall
-          Invoke-ScriptAnalyzer -Path tests -Recurse -Severity Warning, Error -EnableExit
+          $results = Invoke-ScriptAnalyzer -Path tests -Recurse -Severity Warning, Error
+          $results | Format-Table -AutoSize
+          if ($results) { exit 1 }
       - uses: actions/setup-dotnet@v6
         with:
           global-json-file: global.json
