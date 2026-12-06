@@ -23,3 +23,11 @@ _Avoid_: dry run, what-if, diff
 **Drift**:
 A difference between a target on a machine and what the **State** says hearth last wrote there.
 _Avoid_: local change, out of sync
+
+**Profile**:
+A named configuration for a kind of machine, such as `personal` or `work`, built from an ordered list of **Layers**.
+_Avoid_: environment, machine config
+
+**Layer**:
+One step in a **Profile** that adds, removes, replaces or patches **Placements** declared by the layers before it.
+_Avoid_: overlay, override file
