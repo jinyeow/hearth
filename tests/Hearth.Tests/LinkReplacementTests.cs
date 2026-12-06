@@ -134,6 +134,53 @@ public class LinkReplacementTests
         Assert.Equal(0, sandbox.ReadStateEntryCount());
     }
 
+    [Fact]
+    public void Apply_WhenTheHomeFolderIsALink_StillDeletesAStaleTarget()
+    {
+        Assert.SkipUnless(OperatingSystem.IsLinux(), "This case uses Linux symlinks.");
+        using Sandbox sandbox = new();
+        string realHome = Path.Combine(sandbox.Root, "real-home");
+        Directory.CreateDirectory(realHome);
+        Directory.Delete(sandbox.Home);
+        Directory.CreateSymbolicLink(sandbox.Home, realHome);
+        sandbox.ApplyStandardFixture();
+        File.Delete(Path.Combine(sandbox.Repo, "nvim", "lua", "options.lua"));
+
+        RunResult apply = sandbox.Run("apply", "--repo", sandbox.Repo);
+
+        Assert.Equal(0, apply.ExitCode);
+        Assert.False(File.Exists(Path.Combine(realHome, ".config", "nvim", "lua", "options.lua")));
+        Assert.Equal(3, sandbox.ReadStateEntryCount());
+    }
+
+    [Fact]
+    public void Apply_AfterPlacementOutsideHomeUnderLinkedFolderLeavesTheManifest_KeepsTheRepoFile()
+    {
+        Assert.SkipUnless(OperatingSystem.IsLinux(), "This case uses Linux symlinks.");
+        using Sandbox sandbox = new();
+        sandbox.WriteStandardFixture();
+        string linkedFolder = Path.Combine(sandbox.Root, "outside", "nvim");
+        Directory.CreateDirectory(Path.GetDirectoryName(linkedFolder)!);
+        Directory.CreateSymbolicLink(linkedFolder, Path.Combine(sandbox.Repo, "nvim"));
+        sandbox.WriteManifest($$"""
+            {
+              "version": 1,
+              "modules": {
+                "neovim": [ { "source": "nvim/init.lua", "target": "{{linkedFolder}}/init.lua" } ],
+              },
+            }
+            """);
+        Assert.Equal(0, sandbox.Run("import", "--repo", sandbox.Repo).ExitCode);
+        sandbox.WriteManifest("""{ "version": 1, "modules": {} }""");
+        Dictionary<string, byte[]> repoBefore = sandbox.SnapshotRepo();
+
+        RunResult apply = sandbox.Run("apply", "--repo", sandbox.Repo);
+
+        Assert.Equal(0, apply.ExitCode);
+        Assert.Equal(repoBefore, sandbox.SnapshotRepo());
+        Assert.Equal(0, sandbox.ReadStateEntryCount());
+    }
+
     private static void AssertCopies(Sandbox sandbox, Dictionary<string, byte[]> repoBefore)
     {
         Assert.Equal(repoBefore, sandbox.SnapshotRepo());
