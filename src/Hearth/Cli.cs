@@ -1,3 +1,5 @@
+using System.Reflection;
+
 namespace Hearth;
 
 public static class Cli
@@ -6,6 +8,13 @@ public static class Cli
 
     public static int Run(string[] args, HostEnvironment host)
     {
+        if (args is ["--version"])
+        {
+            string version = typeof(Cli).Assembly.GetCustomAttribute<AssemblyInformationalVersionAttribute>()!.InformationalVersion;
+            host.Output.WriteLine($"hearth {version}");
+            return 0;
+        }
+
         try
         {
             host = host.WithOverrides();

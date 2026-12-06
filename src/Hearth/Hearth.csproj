@@ -4,6 +4,8 @@
     <OutputType>Exe</OutputType>
     <AssemblyName>hearth</AssemblyName>
     <RootNamespace>Hearth</RootNamespace>
+    <Version>0.0.0-dev</Version>
+    <IncludeSourceRevisionInInformationalVersion>false</IncludeSourceRevisionInInformationalVersion>
   </PropertyGroup>
 
 </Project>
