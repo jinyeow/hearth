@@ -43,4 +43,27 @@ public class FileModeTests
         Assert.Equal(UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.UserExecute, File.GetUnixFileMode(sandbox.State));
         Assert.All(Directory.EnumerateFiles(sandbox.State, "*", SearchOption.AllDirectories), path => Assert.Equal(Private, File.GetUnixFileMode(path)));
     }
+
+    [Fact]
+    [UnsupportedOSPlatform("windows")]
+    public void PlanAndApply_OnLinux_AfterSourceModeChange_ModifyTheTargetMode()
+    {
+        Assert.SkipUnless(OperatingSystem.IsLinux(), "Unix file modes apply on Linux.");
+        using Sandbox sandbox = new();
+        sandbox.ApplyStandardFixture();
+        string source = Path.Combine(sandbox.Repo, "git", "gitignore");
+        string target = Path.Combine(sandbox.Home, ".gitignore");
+        UnixFileMode executable = File.GetUnixFileMode(source) | UnixFileMode.UserExecute;
+        File.SetUnixFileMode(source, executable);
+
+        RunResult plan = sandbox.Run("plan", "--repo", sandbox.Repo);
+        RunResult apply = sandbox.Run("apply", "--repo", sandbox.Repo);
+        RunResult replan = sandbox.Run("plan", "--repo", sandbox.Repo);
+
+        Assert.Equal(2, plan.ExitCode);
+        Assert.Contains("  ~ modify     " + Sandbox.HomePath(".gitignore"), plan.Output, StringComparison.Ordinal);
+        Assert.Equal(0, apply.ExitCode);
+        Assert.Equal(executable, File.GetUnixFileMode(target));
+        Assert.Equal(0, replan.ExitCode);
+    }
 }

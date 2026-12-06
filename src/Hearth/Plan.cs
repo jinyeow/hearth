@@ -83,7 +83,9 @@ public sealed record Plan(IReadOnlyList<PlanEntry> Entries)
         bool targetChanged = ContentHash.OfFile(placement.TargetPath) != recorded.Sha256;
         return (sourceChanged, targetChanged) switch
         {
-            (false, false) => PlanAction.Unchanged,
+            (false, false) => TargetWriter.ModeOf(placement.SourcePath) == TargetWriter.ModeOf(placement.TargetPath)
+                ? PlanAction.Unchanged
+                : PlanAction.Modify,
             (true, false) => PlanAction.Modify,
             (false, true) => PlanAction.Drift,
             (true, true) => PlanAction.Conflict,
