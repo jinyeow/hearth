@@ -32,5 +32,6 @@ jobs:
       - run: dotnet format --verify-no-changes
       - run: dotnet test --no-build
       - run: dotnet test --no-build --filter "AC=${{ matrix.os-only-ac }}" --fail-skips on
-      - run: ./tests/Acceptance/Test-Acceptance.ps1
+      - run: dotnet publish src/Hearth -c Release -r ${{ runner.os == 'Windows' && 'win-x64' || 'linux-x64' }} --self-contained -p:PublishSingleFile=true -o bin/publish
+      - run: ./tests/Acceptance/Test-Acceptance.ps1 -Hearth bin/publish/${{ runner.os == 'Windows' && 'hearth.exe' || 'hearth' }}
         shell: pwsh

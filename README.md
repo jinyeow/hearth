@@ -99,10 +99,16 @@ Each acceptance criterion of a spec has tests with an `AC` trait, so one criteri
 dotnet test --filter "AC=AC4"
 ```
 
-`tests/Acceptance/Test-Acceptance.ps1` runs the same criteria against a published `hearth` binary. It needs PowerShell 7. Each run uses its own temporary folders through `HEARTH_HOME` and `HEARTH_STATE`, so it never touches your profile. It prints one PASS or FAIL line per check, and it exits 1 when a check fails. CI runs it on Windows and Linux.
+`tests/Acceptance/Test-Acceptance.ps1` runs the same criteria against a published `hearth` binary. It needs PowerShell 7. Each run uses its own temporary folders through `HEARTH_HOME` and `HEARTH_STATE`, so it never touches your profile. It prints one PASS or FAIL line per check, and it exits 1 when a check fails. CI publishes the release form of hearth on Windows and Linux and runs the script against it.
+
+Publish hearth as a single self-contained file, then pass the binary to `-Hearth`. On Windows, use `-r win-x64` and `bin/publish/hearth.exe`.
 
 ```bash
-pwsh tests/Acceptance/Test-Acceptance.ps1
+dotnet publish src/Hearth -c Release -r linux-x64 --self-contained -p:PublishSingleFile=true -o bin/publish
+```
+
+```bash
+pwsh tests/Acceptance/Test-Acceptance.ps1 -Hearth bin/publish/hearth
 ```
 
 The script passes PSScriptAnalyzer with no errors or warnings. CI runs PSScriptAnalyzer 1.25.0 on Linux and fails on any error or warning. Install the same version and run it with the module's default rules from the repo root after you change the script:

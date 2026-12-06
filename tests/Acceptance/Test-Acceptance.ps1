@@ -4,8 +4,8 @@
 Runs the acceptance criteria of spec 1 against a published hearth binary.
 
 .DESCRIPTION
-Publishes hearth from this repo, then runs each acceptance criterion in its own
-temporary folder. Every run sets HEARTH_HOME and HEARTH_STATE to that folder, so
+Runs each acceptance criterion against the hearth binary that -Hearth names, in
+its own temporary folder. Every run sets HEARTH_HOME and HEARTH_STATE to that folder, so
 hearth never reads or writes the real profile. A preflight run stops the script
 before any write if the binary does not honour the sandbox.
 
@@ -13,11 +13,18 @@ The script prints the commands, their output and one PASS or FAIL line per
 check. It exits 1 when any check fails. AC10 runs only on Windows and AC11 only
 on Linux.
 
+.PARAMETER Hearth
+The path to a published hearth binary.
+
 .EXAMPLE
-pwsh tests/Acceptance/Test-Acceptance.ps1
+dotnet publish src/Hearth -c Release -r linux-x64 --self-contained -p:PublishSingleFile=true -o bin/publish
+pwsh tests/Acceptance/Test-Acceptance.ps1 -Hearth bin/publish/hearth
 #>
 [CmdletBinding()]
-param()
+param(
+    [Parameter(Mandatory)]
+    [string] $Hearth
+)
 
 Set-StrictMode -Version Latest
 $ErrorActionPreference = 'Stop'
@@ -39,12 +46,17 @@ class HearthRun
 }
 
 $InformationPreference = 'Continue'
-$script:RepoRoot = Split-Path -Parent (Split-Path -Parent $PSScriptRoot)
 $script:WorkRoot = Join-Path ([System.IO.Path]::GetTempPath()) "hearth-acceptance-$([guid]::NewGuid().ToString('N'))"
 $script:Failures = [System.Collections.Generic.List[string]]::new()
 $script:CheckCount = 0
 $script:Criterion = ''
-$script:Hearth = ''
+
+if (-not (Test-Path -LiteralPath $Hearth -PathType Leaf))
+{
+    throw [System.IO.FileNotFoundException]::new("No hearth binary at $Hearth. Publish hearth and pass the path of the binary to -Hearth.", $Hearth)
+}
+
+$script:Hearth = (Resolve-Path -LiteralPath $Hearth).ProviderPath
 
 function Initialize-Fixture
 {
@@ -644,15 +656,7 @@ try
     $realHomeBefore = Get-RealHomeSnapshot $realHome
     $realStateBefore = Get-Snapshot $realState
 
-    $binFolder = Join-Path $script:WorkRoot 'bin'
-    Write-Information "Publishing hearth to $binFolder"
-    dotnet publish (Join-Path $script:RepoRoot 'src/Hearth') --configuration Release --output $binFolder --nologo --verbosity quiet
-    if ($LASTEXITCODE -ne 0)
-    {
-        throw [System.InvalidOperationException]::new("dotnet publish failed with exit code $LASTEXITCODE.")
-    }
-
-    $script:Hearth = Join-Path $binFolder ($IsWindows ? 'hearth.exe' : 'hearth')
+    Write-Information "Testing $script:Hearth"
     Invoke-Preflight
 
     Test-Ac1
