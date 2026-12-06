@@ -52,7 +52,9 @@ public static class PlanPrinter
         return entry.Action switch
         {
             PlanAction.Unmanaged => $"exists, not in State: run `hearth import {entry.Placement.Module}` or `hearth apply --force`",
-            PlanAction.Delete => "removed from the repo",
+            PlanAction.Delete => entry.UnderLinkedFolder
+                ? "removed from the repo; under a linked folder, so apply only drops it from State"
+                : "removed from the repo",
             PlanAction.Drift => "edited on this machine; apply keeps it",
             PlanAction.Conflict => "changed in the repo and on this machine",
             _ => null,

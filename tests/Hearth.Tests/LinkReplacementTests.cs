@@ -77,7 +77,7 @@ public class LinkReplacementTests
     }
 
     [Fact]
-    public void Apply_AfterImportedLinkedFolderLeavesTheManifest_RemovesTheLinkAndKeepsTheRepo()
+    public void Apply_AfterImportedLinkedFolderLeavesTheManifest_DropsItFromStateAndTouchesNothing()
     {
         Assert.SkipUnless(OperatingSystem.IsLinux(), "This case uses Linux symlinks.");
         using Sandbox sandbox = new();
@@ -96,13 +96,42 @@ public class LinkReplacementTests
             """);
         Dictionary<string, byte[]> repoBefore = sandbox.SnapshotRepo();
 
+        RunResult plan = sandbox.Run("plan", "--repo", sandbox.Repo);
+        RunResult apply = sandbox.Run("apply", "--repo", sandbox.Repo);
+
+        Assert.Contains("  - delete     " + Sandbox.HomePath(".config", "nvim", "init.lua"), plan.Output, StringComparison.Ordinal);
+        Assert.Contains("removed from the repo; under a linked folder, so apply only drops it from State", plan.Output, StringComparison.Ordinal);
+        Assert.Equal(0, apply.ExitCode);
+        Assert.Equal(repoBefore, sandbox.SnapshotRepo());
+        Assert.Equal(Path.Combine(sandbox.Repo, "nvim"), new DirectoryInfo(nvimTarget).LinkTarget);
+        Assert.Equal(1, sandbox.ReadStateEntryCount());
+    }
+
+    [Fact]
+    public void Apply_AfterFilePlacementUnderLinkedFolderLeavesTheManifest_KeepsTheRepoFile()
+    {
+        Assert.SkipUnless(OperatingSystem.IsLinux(), "This case uses Linux symlinks.");
+        using Sandbox sandbox = new();
+        sandbox.WriteStandardFixture();
+        Directory.CreateDirectory(Path.Combine(sandbox.Home, ".config"));
+        Directory.CreateSymbolicLink(Path.Combine(sandbox.Home, ".config", "nvim"), Path.Combine(sandbox.Repo, "nvim"));
+        sandbox.WriteManifest("""
+            {
+              "version": 1,
+              "modules": {
+                "neovim": [ { "source": "nvim/init.lua", "target": "{home}/.config/nvim/init.lua" } ],
+              },
+            }
+            """);
+        Assert.Equal(0, sandbox.Run("import", "--repo", sandbox.Repo).ExitCode);
+        sandbox.WriteManifest("""{ "version": 1, "modules": {} }""");
+        Dictionary<string, byte[]> repoBefore = sandbox.SnapshotRepo();
+
         RunResult apply = sandbox.Run("apply", "--repo", sandbox.Repo);
 
         Assert.Equal(0, apply.ExitCode);
         Assert.Equal(repoBefore, sandbox.SnapshotRepo());
-        Assert.False(Directory.Exists(nvimTarget));
-        Assert.Equal(1, sandbox.ReadStateEntryCount());
-        sandbox.AssertNoLinks();
+        Assert.Equal(0, sandbox.ReadStateEntryCount());
     }
 
     private static void AssertCopies(Sandbox sandbox, Dictionary<string, byte[]> repoBefore)

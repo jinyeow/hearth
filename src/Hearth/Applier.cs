@@ -13,8 +13,7 @@ public static class Applier
         State current = state;
         foreach (PlanEntry entry in plan.Entries.Where(entry => entry.Action == PlanAction.Delete))
         {
-            Links.RemoveAbove(entry.Placement);
-            if (File.Exists(entry.Placement.TargetPath))
+            if (!entry.UnderLinkedFolder && File.Exists(entry.Placement.TargetPath))
             {
                 TargetWriter.Delete(entry.Placement.TargetPath);
             }
@@ -76,7 +75,7 @@ public static class Applier
     private static StateEntry Record(Placement placement, Manifest manifest, string hash)
     {
         string source = Path.GetRelativePath(manifest.RepoRoot, placement.SourcePath).Replace('\\', '/');
-        return new StateEntry(placement.TargetPath, placement.TargetRoot, placement.Module, source, hash);
+        return new StateEntry(placement.TargetPath, placement.Module, source, hash);
     }
 
     private static void StoreContent(string hash, byte[] content, HostEnvironment host)

@@ -11,7 +11,7 @@ public enum PlanAction
     Unchanged,
 }
 
-public sealed record PlanEntry(Placement Placement, PlanAction Action, bool Removed);
+public sealed record PlanEntry(Placement Placement, PlanAction Action, bool Removed, bool UnderLinkedFolder);
 
 public sealed record Plan(IReadOnlyList<PlanEntry> Entries)
 {
@@ -19,14 +19,14 @@ public sealed record Plan(IReadOnlyList<PlanEntry> Entries)
 
     public bool HasChanges => Entries.Any(entry => entry.Action is not (PlanAction.Unchanged or PlanAction.Drift));
 
-    public static Plan Create(IReadOnlyList<Placement> placements, State state, string repoRoot, HostOs os)
+    public static Plan Create(IReadOnlyList<Placement> placements, State state, string repoRoot, string home, HostOs os)
     {
         StringComparison comparison = PathComparison.For(os);
-        List<PlanEntry> entries = placements.Select(placement => new PlanEntry(placement, Classify(placement, state, os), Removed: false)).ToList();
+        List<PlanEntry> entries = placements.Select(placement => new PlanEntry(placement, Classify(placement, state, os), Removed: false, UnderLinkedFolder: false)).ToList();
         foreach (StateEntry stale in state.Entries.Where(entry => !placements.Any(placement => string.Equals(placement.TargetPath, entry.Target, comparison))))
         {
-            Placement placement = new(stale.Module, Path.Combine(repoRoot, stale.Source), stale.Target, stale.TargetRoot);
-            entries.Add(new PlanEntry(placement, ClassifyStale(stale), Removed: true));
+            Placement placement = new(stale.Module, Path.Combine(repoRoot, stale.Source), stale.Target, stale.Target);
+            entries.Add(new PlanEntry(placement, ClassifyStale(stale), Removed: true, Links.HasLinkedFolder(stale.Target, home, os)));
         }
 
         return new Plan(entries);

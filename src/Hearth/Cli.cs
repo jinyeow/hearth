@@ -18,7 +18,7 @@ public static class Cli
                 state = state with { Repo = manifest.RepoRoot };
             }
 
-            Plan plan = Plan.Create(PlacementResolver.Resolve(manifest, host), state, manifest.RepoRoot, host.Os)
+            Plan plan = Plan.Create(PlacementResolver.Resolve(manifest, host), state, manifest.RepoRoot, host.Home, host.Os)
                 .For(commandLine.Arguments);
             return commandLine.Verb switch
             {

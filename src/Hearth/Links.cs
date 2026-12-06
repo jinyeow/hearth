@@ -28,6 +28,24 @@ public static class Links
         return null;
     }
 
+    public static bool HasLinkedFolder(string target, string home, HostOs os)
+    {
+        StringComparison comparison = PathComparison.For(os);
+        string homeFolder = Path.TrimEndingDirectorySeparator(home);
+        string bound = target.StartsWith(homeFolder + Path.DirectorySeparatorChar, comparison) ? homeFolder : Path.GetPathRoot(target)!;
+        for (DirectoryInfo? folder = Directory.GetParent(target);
+            folder is not null && !string.Equals(Path.TrimEndingDirectorySeparator(folder.FullName), Path.TrimEndingDirectorySeparator(bound), comparison);
+            folder = folder.Parent)
+        {
+            if (folder.LinkTarget is not null)
+            {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
     public static void RemoveAbove(Placement placement)
     {
         string? link = Topmost(placement);
