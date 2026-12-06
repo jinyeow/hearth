@@ -1,0 +1,72 @@
+namespace Hearth.Tests.Support;
+
+public sealed class Sandbox : IDisposable
+{
+    private readonly Dictionary<string, string> environmentVariables = [];
+
+    public Sandbox()
+    {
+        Root = Path.Combine(Path.GetTempPath(), "hearth-tests", Guid.NewGuid().ToString("N"));
+        Repo = Path.Combine(Root, "repo");
+        Home = Path.Combine(Root, "home");
+        State = Path.Combine(Root, "state");
+        CurrentDirectory = Path.Combine(Root, "cwd");
+        Directory.CreateDirectory(Repo);
+        Directory.CreateDirectory(Home);
+        Directory.CreateDirectory(State);
+        Directory.CreateDirectory(CurrentDirectory);
+    }
+
+    public string Root { get; }
+
+    public string Repo { get; }
+
+    public string Home { get; }
+
+    public string State { get; }
+
+    public string CurrentDirectory { get; set; }
+
+    public void SetEnvironmentVariable(string name, string value)
+    {
+        environmentVariables[name] = value;
+    }
+
+    public void WriteRepoFile(string relativePath, string content)
+    {
+        string path = Path.Combine(Repo, relativePath);
+        Directory.CreateDirectory(Path.GetDirectoryName(path)!);
+        File.WriteAllText(path, content);
+    }
+
+    public void WriteManifest(string content)
+    {
+        WriteRepoFile("hearth.jsonc", content);
+    }
+
+    public RunResult Run(params string[] args)
+    {
+        using StringWriter output = new();
+        using StringWriter error = new();
+        HostEnvironment host = new(
+            Os: OperatingSystem.IsWindows() ? HostOs.Windows : HostOs.Linux,
+            Home: Home,
+            StateDirectory: State,
+            CurrentDirectory: CurrentDirectory,
+            EnvironmentVariables: new Dictionary<string, string>(environmentVariables),
+            Output: output,
+            Error: error);
+        int exitCode = Cli.Run(args, host);
+        return new RunResult(exitCode, output.ToString(), error.ToString());
+    }
+
+    public void Dispose()
+    {
+        if (Directory.Exists(Root))
+        {
+            Directory.Delete(Root, recursive: true);
+        }
+    }
+}
+
+public sealed record RunResult(int ExitCode, string Output, string Error);

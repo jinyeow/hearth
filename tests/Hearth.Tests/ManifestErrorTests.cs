@@ -1,0 +1,63 @@
+using Hearth.Tests.Support;
+
+namespace Hearth.Tests;
+
+public class ManifestErrorTests
+{
+    public static TheoryData<string> Verbs => ["plan", "apply", "import"];
+
+    [Theory]
+    [Trait("AC", "AC13")]
+    [MemberData(nameof(Verbs))]
+    public void Verb_WithUnknownTokenInTarget_FailsNamingManifestAndPlacement(string verb)
+    {
+        using Sandbox sandbox = new();
+        sandbox.WriteRepoFile("git/gitignore", "*.log\n");
+        sandbox.WriteManifest("""
+            {
+              // one placement whose target uses a token hearth does not know
+              "version": 1,
+              "modules": {
+                "git": [
+                  { "source": "git/gitignore", "target": "{bogus}/.gitignore" },
+                ],
+              },
+            }
+            """);
+
+        RunResult result = sandbox.Run(verb, "--repo", sandbox.Repo);
+
+        Assert.Equal(1, result.ExitCode);
+        Assert.Contains(Path.Combine(sandbox.Repo, "hearth.jsonc"), result.Error, StringComparison.Ordinal);
+        Assert.Contains("git/gitignore", result.Error, StringComparison.Ordinal);
+        Assert.Contains("{bogus}", result.Error, StringComparison.Ordinal);
+        Assert.Empty(Directory.EnumerateFileSystemEntries(sandbox.Home));
+        Assert.Empty(Directory.EnumerateFileSystemEntries(sandbox.State));
+    }
+
+    [Theory]
+    [Trait("AC", "AC13")]
+    [MemberData(nameof(Verbs))]
+    public void Verb_WithMissingSource_FailsNamingManifestAndPlacement(string verb)
+    {
+        using Sandbox sandbox = new();
+        sandbox.WriteManifest("""
+            {
+              "version": 1,
+              "modules": {
+                "git": [
+                  { "source": "git/missing", "target": "{home}/.gitignore" },
+                ],
+              },
+            }
+            """);
+
+        RunResult result = sandbox.Run(verb, "--repo", sandbox.Repo);
+
+        Assert.Equal(1, result.ExitCode);
+        Assert.Contains(Path.Combine(sandbox.Repo, "hearth.jsonc"), result.Error, StringComparison.Ordinal);
+        Assert.Contains("git/missing", result.Error, StringComparison.Ordinal);
+        Assert.Empty(Directory.EnumerateFileSystemEntries(sandbox.Home));
+        Assert.Empty(Directory.EnumerateFileSystemEntries(sandbox.State));
+    }
+}

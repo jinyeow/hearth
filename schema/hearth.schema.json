@@ -1,0 +1,49 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/jinyeow/hearth/schema/hearth.schema.json",
+  "title": "hearth manifest",
+  "description": "The hearth.jsonc manifest at the root of a dotfiles repo.",
+  "type": "object",
+  "required": ["version", "modules"],
+  "properties": {
+    "$schema": { "type": "string" },
+    "version": { "const": 1 },
+    "modules": {
+      "description": "Maps each module name to its list of placements.",
+      "type": "object",
+      "additionalProperties": {
+        "type": "array",
+        "items": { "$ref": "#/$defs/placement" }
+      }
+    }
+  },
+  "additionalProperties": false,
+  "$defs": {
+    "placement": {
+      "type": "object",
+      "required": ["source", "target"],
+      "properties": {
+        "source": {
+          "description": "A file or folder path, relative to the repo root.",
+          "type": "string"
+        },
+        "target": {
+          "description": "One target path for both OSes, or a path per OS. A missing OS key means the placement does not exist on that OS.",
+          "oneOf": [
+            { "type": "string" },
+            {
+              "type": "object",
+              "properties": {
+                "windows": { "type": "string" },
+                "linux": { "type": "string" }
+              },
+              "additionalProperties": false,
+              "minProperties": 1
+            }
+          ]
+        }
+      },
+      "additionalProperties": false
+    }
+  }
+}
