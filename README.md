@@ -104,3 +104,9 @@ dotnet test --filter "AC=AC4"
 ```bash
 pwsh tests/Acceptance/Test-Acceptance.ps1
 ```
+
+The script passes PSScriptAnalyzer with no errors or warnings. Run it with the module's default rules after you change the script:
+
+```powershell
+Invoke-ScriptAnalyzer -Path tests -Recurse -Severity Warning, Error
+```

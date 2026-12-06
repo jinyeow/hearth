@@ -38,6 +38,7 @@ class HearthRun
     [string] $Error
 }
 
+$InformationPreference = 'Continue'
 $script:RepoRoot = Split-Path -Parent (Split-Path -Parent $PSScriptRoot)
 $script:WorkRoot = Join-Path ([System.IO.Path]::GetTempPath()) "hearth-acceptance-$([guid]::NewGuid().ToString('N'))"
 $script:Failures = [System.Collections.Generic.List[string]]::new()
@@ -47,6 +48,7 @@ $script:Hearth = ''
 
 function New-Fixture
 {
+    [CmdletBinding(SupportsShouldProcess)]
     [OutputType([Fixture])]
     param()
 
@@ -58,6 +60,11 @@ function New-Fixture
         State = Join-Path $root 'state'
         WorkingDirectory = Join-Path $root 'cwd'
     }
+    if (-not $PSCmdlet.ShouldProcess($root, 'Create the fixture'))
+    {
+        return $fixture
+    }
+
     foreach ($folder in @($fixture.Repo, $fixture.Home, $fixture.WorkingDirectory))
     {
         New-Item -ItemType Directory -Path $folder -Force | Out-Null
@@ -155,13 +162,13 @@ function Invoke-Hearth
     $process.WaitForExit()
     $run = [HearthRun]@{ ExitCode = $process.ExitCode; Output = $outputTask.Result; Error = $errorTask.Result }
 
-    Write-Host "> hearth $($argumentList -join ' ')"
+    Write-Information "> hearth $($argumentList -join ' ')"
     foreach ($line in ($run.Output + $run.Error) -split "`r?`n" | Where-Object { $_ })
     {
-        Write-Host "    $line"
+        Write-Information "    $line"
     }
 
-    Write-Host "    exit=$($run.ExitCode)"
+    Write-Information "    exit=$($run.ExitCode)"
     return $run
 }
 
@@ -171,23 +178,23 @@ function Assert-Check
 
     $script:CheckCount++
     $result = $Condition ? 'PASS' : 'FAIL'
-    Write-Host "CHECK $script:Criterion ${Name}: $result ($Observed)"
+    Write-Information "CHECK $script:Criterion ${Name}: $result ($Observed)"
     if (-not $Condition)
     {
         $script:Failures.Add("$script:Criterion ${Name}: $Observed")
     }
 }
 
-function Start-Criterion
+function Enter-Criterion
 {
     param([string] $Id, [string] $Title)
 
     $script:Criterion = $Id
-    Write-Host ''
-    Write-Host "### $Id $Title"
+    Write-Information ''
+    Write-Information "### $Id $Title"
 }
 
-function Test-SameBytes
+function Test-SameContent
 {
     [OutputType([bool])]
     param([string] $Left, [string] $Right)
@@ -200,12 +207,12 @@ function Test-SameBytes
     return (Get-FileHash -LiteralPath $Left).Hash -eq (Get-FileHash -LiteralPath $Right).Hash
 }
 
-function Test-AllCopies
+function Test-FixtureCopy
 {
     [OutputType([bool])]
     param([Fixture] $Fixture)
 
-    return @(Get-FixtureFile -Fixture $Fixture | Where-Object { -not (Test-SameBytes $_.Source $_.Target) }).Count -eq 0
+    return @(Get-FixtureFile -Fixture $Fixture | Where-Object { -not (Test-SameContent $_.Source $_.Target) }).Count -eq 0
 }
 
 function Get-Snapshot
@@ -298,7 +305,7 @@ function Invoke-Preflight
 
 function Test-Ac1
 {
-    Start-Criterion 'AC1' 'plan on an empty home lists 4 adds'
+    Enter-Criterion 'AC1' 'plan on an empty home lists 4 adds'
     $fixture = New-Fixture
     $plan = Invoke-Hearth -Fixture $fixture -Arguments @('plan')
     $adds = @($plan.Output -split "`r?`n" | Where-Object { $_ -match '^\s+\+ add\s' }).Count
@@ -313,12 +320,12 @@ function Test-Ac1
 
 function Test-Ac2
 {
-    Start-Criterion 'AC2' 'apply then plan converges'
+    Enter-Criterion 'AC2' 'apply then plan converges'
     $fixture = New-Fixture
     $apply = Invoke-Hearth -Fixture $fixture -Arguments @('apply')
     $plan = Invoke-Hearth -Fixture $fixture -Arguments @('plan')
     Assert-Check 'apply exits 0' ($apply.ExitCode -eq 0) "exit=$($apply.ExitCode)"
-    Assert-Check 'every target is a byte-identical copy' (Test-AllCopies $fixture) 'compared 4 files'
+    Assert-Check 'every target is a byte-identical copy' (Test-FixtureCopy $fixture) 'compared 4 files'
     Assert-Check 'State has 4 entries' ((Get-StateEntryCount $fixture) -eq 4) "entries=$(Get-StateEntryCount $fixture)"
     Assert-Check 'plan exits 0' ($plan.ExitCode -eq 0) "exit=$($plan.ExitCode)"
     $summary = Get-LastLine $plan.Output
@@ -327,7 +334,7 @@ function Test-Ac2
 
 function Test-Ac3
 {
-    Start-Criterion 'AC3' 'an edited source is a modify'
+    Enter-Criterion 'AC3' 'an edited source is a modify'
     $fixture = New-Fixture
     Invoke-Hearth -Fixture $fixture -Arguments @('apply') | Out-Null
     Add-Content -LiteralPath (Join-Path $fixture.Repo 'nvim/lua/options.lua') -Value 'vim.o.wrap = false'
@@ -337,13 +344,13 @@ function Test-Ac3
     Assert-Check 'first plan exits 2' ($first.ExitCode -eq 2) "exit=$($first.ExitCode)"
     Assert-Check 'first plan lists 1 modify' (Test-PlanLine $first.Output 'modify' (Get-HomeDisplay '.config/nvim/lua/options.lua')) (Get-LastLine $first.Output)
     Assert-Check 'apply exits 0' ($apply.ExitCode -eq 0) "exit=$($apply.ExitCode)"
-    Assert-Check 'target matches the new source' (Test-SameBytes (Join-Path $fixture.Repo 'nvim/lua/options.lua') (Join-Path $fixture.Home '.config/nvim/lua/options.lua')) 'compared options.lua'
+    Assert-Check 'target matches the new source' (Test-SameContent (Join-Path $fixture.Repo 'nvim/lua/options.lua') (Join-Path $fixture.Home '.config/nvim/lua/options.lua')) 'compared options.lua'
     Assert-Check 'second plan exits 0' ($second.ExitCode -eq 0) "exit=$($second.ExitCode)"
 }
 
 function Test-Ac4
 {
-    Start-Criterion 'AC4' 'a file removed from the repo is deleted, a user file is kept'
+    Enter-Criterion 'AC4' 'a file removed from the repo is deleted, a user file is kept'
     $fixture = New-Fixture
     Invoke-Hearth -Fixture $fixture -Arguments @('apply') | Out-Null
     Remove-Item -LiteralPath (Join-Path $fixture.Repo 'nvim/lua/keymaps.lua')
@@ -358,7 +365,7 @@ function Test-Ac4
 
 function Test-Ac5
 {
-    Start-Criterion 'AC5' 'an edited target is drift and apply keeps it'
+    Enter-Criterion 'AC5' 'an edited target is drift and apply keeps it'
     $fixture = New-Fixture
     Invoke-Hearth -Fixture $fixture -Arguments @('apply') | Out-Null
     $target = Join-Path $fixture.Home '.gitignore'
@@ -373,10 +380,16 @@ function Test-Ac5
 
 function New-ConflictFixture
 {
+    [CmdletBinding(SupportsShouldProcess)]
     [OutputType([Fixture])]
     param()
 
     $fixture = New-Fixture
+    if (-not $PSCmdlet.ShouldProcess($fixture.Root, 'Apply, then edit the source and the target'))
+    {
+        return $fixture
+    }
+
     Invoke-Hearth -Fixture $fixture -Arguments @('apply') | Out-Null
     Add-Content -LiteralPath (Join-Path $fixture.Repo 'git/gitignore') -Value '*.bak'
     [System.IO.File]::WriteAllText((Join-Path $fixture.Home '.gitignore'), "*.tmp`n")
@@ -385,17 +398,23 @@ function New-ConflictFixture
 
 function New-UnmanagedFixture
 {
+    [CmdletBinding(SupportsShouldProcess)]
     [OutputType([Fixture])]
     param()
 
     $fixture = New-Fixture
+    if (-not $PSCmdlet.ShouldProcess($fixture.Root, 'Write an unmanaged target'))
+    {
+        return $fixture
+    }
+
     [System.IO.File]::WriteAllText((Join-Path $fixture.Home '.gitignore'), "*.mine`n")
     return $fixture
 }
 
 function Test-Ac6
 {
-    Start-Criterion 'AC6' 'a conflict blocks apply'
+    Enter-Criterion 'AC6' 'a conflict blocks apply'
     $fixture = New-ConflictFixture
     $before = Get-Snapshot $fixture.Home
     $apply = Invoke-Hearth -Fixture $fixture -Arguments @('apply')
@@ -406,13 +425,13 @@ function Test-Ac6
 
 function Test-Ac7
 {
-    Start-Criterion 'AC7' '--force and --backup'
+    Enter-Criterion 'AC7' '--force and --backup'
     $fixture = New-ConflictFixture
     $source = Join-Path $fixture.Repo 'git/gitignore'
     $target = Join-Path $fixture.Home '.gitignore'
     $force = Invoke-Hearth -Fixture $fixture -Arguments @('apply', '--force')
     Assert-Check '--force exits 0' ($force.ExitCode -eq 0) "exit=$($force.ExitCode)"
-    Assert-Check '--force: target matches source' (Test-SameBytes $source $target) '.gitignore'
+    Assert-Check '--force: target matches source' (Test-SameContent $source $target) '.gitignore'
     Assert-Check '--force: no backup folder' (-not (Test-Path -LiteralPath (Join-Path $fixture.State 'backups'))) 'backups'
 
     $fixture = New-ConflictFixture
@@ -421,22 +440,22 @@ function Test-Ac7
     $backup = Invoke-Hearth -Fixture $fixture -Arguments @('apply', '--force', '--backup')
     $saved = @(Get-ChildItem -LiteralPath (Join-Path $fixture.State 'backups') -Recurse -File -Force -Filter '.gitignore' -ErrorAction SilentlyContinue)
     Assert-Check '--force --backup exits 0' ($backup.ExitCode -eq 0) "exit=$($backup.ExitCode)"
-    Assert-Check '--force --backup: target matches source' (Test-SameBytes $source $target) '.gitignore'
+    Assert-Check '--force --backup: target matches source' (Test-SameContent $source $target) '.gitignore'
     Assert-Check '--backup holds the replaced bytes' ($saved.Count -eq 1 -and [System.IO.File]::ReadAllText($saved[0].FullName) -eq "*.tmp`n") "backups found=$($saved.Count)"
 
     $fixture = New-UnmanagedFixture
     $unmanaged = Invoke-Hearth -Fixture $fixture -Arguments @('apply', '--force')
     Assert-Check '--force on the AC8 state exits 0' ($unmanaged.ExitCode -eq 0) "exit=$($unmanaged.ExitCode)"
-    Assert-Check '--force on the AC8 state: .gitignore matches source' (Test-SameBytes (Join-Path $fixture.Repo 'git/gitignore') (Join-Path $fixture.Home '.gitignore')) '.gitignore'
+    Assert-Check '--force on the AC8 state: .gitignore matches source' (Test-SameContent (Join-Path $fixture.Repo 'git/gitignore') (Join-Path $fixture.Home '.gitignore')) '.gitignore'
 }
 
 function Test-Ac8
 {
-    Start-Criterion 'AC8' 'an unmanaged target is skipped'
+    Enter-Criterion 'AC8' 'an unmanaged target is skipped'
     $fixture = New-UnmanagedFixture
     $plan = Invoke-Hearth -Fixture $fixture -Arguments @('plan')
     $apply = Invoke-Hearth -Fixture $fixture -Arguments @('apply')
-    $others = @(Get-FixtureFile -Fixture $fixture | Select-Object -Skip 1 | Where-Object { -not (Test-SameBytes $_.Source $_.Target) }).Count
+    $others = @(Get-FixtureFile -Fixture $fixture | Select-Object -Skip 1 | Where-Object { -not (Test-SameContent $_.Source $_.Target) }).Count
     Assert-Check 'plan lists unmanaged' (Test-PlanLine $plan.Output 'unmanaged' (Get-HomeDisplay '.gitignore')) 'unmanaged line for .gitignore'
     Assert-Check 'plan exits 2' ($plan.ExitCode -eq 2) "exit=$($plan.ExitCode)"
     Assert-Check 'apply exits 3' ($apply.ExitCode -eq 3) "exit=$($apply.ExitCode)"
@@ -446,7 +465,7 @@ function Test-Ac8
 
 function Test-Ac9
 {
-    Start-Criterion 'AC9' 'import then apply adopts an unmanaged target'
+    Enter-Criterion 'AC9' 'import then apply adopts an unmanaged target'
     $fixture = New-UnmanagedFixture
     Invoke-Hearth -Fixture $fixture -Arguments @('apply') | Out-Null
     $before = Get-Snapshot $fixture.Home
@@ -457,13 +476,13 @@ function Test-Ac9
     Assert-Check 'import exits 0' ($import.ExitCode -eq 0) "exit=$($import.ExitCode)"
     Assert-Check 'import changes no target' ($afterImport -eq $before) 'home snapshot compared'
     Assert-Check 'apply exits 0' ($apply.ExitCode -eq 0) "exit=$($apply.ExitCode)"
-    Assert-Check '.gitignore matches source' (Test-SameBytes (Join-Path $fixture.Repo 'git/gitignore') (Join-Path $fixture.Home '.gitignore')) '.gitignore'
+    Assert-Check '.gitignore matches source' (Test-SameContent (Join-Path $fixture.Repo 'git/gitignore') (Join-Path $fixture.Home '.gitignore')) '.gitignore'
     Assert-Check 'final plan exits 0' ($plan.ExitCode -eq 0) "exit=$($plan.ExitCode)"
 }
 
 function Test-Ac10
 {
-    Start-Criterion 'AC10' 'a Windows junction is replaced with copies'
+    Enter-Criterion 'AC10' 'a Windows junction is replaced with copies'
     $fixture = New-Fixture
     $nvimTarget = Join-Path $fixture.Home '.config/nvim'
     New-Item -ItemType Directory -Path (Split-Path -Parent $nvimTarget) -Force | Out-Null
@@ -476,13 +495,13 @@ function Test-Ac10
     Assert-Check 'import exits 0' ($import.ExitCode -eq 0) "exit=$($import.ExitCode)"
     Assert-Check 'apply exits 0' ($apply.ExitCode -eq 0) "exit=$($apply.ExitCode)"
     Assert-Check 'nvim target has no reparse point' (-not $attributes.HasFlag([System.IO.FileAttributes]::ReparsePoint)) "$attributes"
-    Assert-Check 'every target is a byte-identical copy' (Test-AllCopies $fixture) 'compared 4 files'
+    Assert-Check 'every target is a byte-identical copy' (Test-FixtureCopy $fixture) 'compared 4 files'
     Assert-Check 'repo files unchanged' ((Get-Snapshot $fixture.Repo) -eq $repoBefore) 'repo snapshot compared'
 }
 
 function Test-Ac11
 {
-    Start-Criterion 'AC11' 'Linux symlinks are replaced with copies'
+    Enter-Criterion 'AC11' 'Linux symlinks are replaced with copies'
     $fixture = New-Fixture
     $nvimTarget = Join-Path $fixture.Home '.config/nvim'
     $gitTarget = Join-Path $fixture.Home '.gitignore'
@@ -496,13 +515,13 @@ function Test-Ac11
     Assert-Check 'import exits 0' ($import.ExitCode -eq 0) "exit=$($import.ExitCode)"
     Assert-Check 'apply exits 0' ($apply.ExitCode -eq 0) "exit=$($apply.ExitCode)"
     Assert-Check 'neither target is a symlink' (-not (Test-IsLink $nvimTarget) -and -not (Test-IsLink $gitTarget)) 'links checked'
-    Assert-Check 'every target is a byte-identical copy' (Test-AllCopies $fixture) 'compared 4 files'
+    Assert-Check 'every target is a byte-identical copy' (Test-FixtureCopy $fixture) 'compared 4 files'
     Assert-Check 'repo files unchanged' ((Get-Snapshot $fixture.Repo) -eq $repoBefore) 'repo snapshot compared'
 }
 
 function Test-Ac12
 {
-    Start-Criterion 'AC12' 'per-OS targets and path tokens'
+    Enter-Criterion 'AC12' 'per-OS targets and path tokens'
     $fixture = New-Fixture
     $manifest = @{
         Fixture = $fixture
@@ -563,7 +582,7 @@ function Test-Ac12
 
 function Test-Ac13
 {
-    Start-Criterion 'AC13' 'Manifest errors exit 1 and change nothing'
+    Enter-Criterion 'AC13' 'Manifest errors exit 1 and change nothing'
     $cases = @(
         @{ Name = 'unknown token'; Manifest = '{ "version": 1, "modules": { "git": [ { "source": "git/gitignore", "target": "{nowhere}/.gitignore" } ] } }'; Source = 'git/gitignore' },
         @{ Name = 'missing source'; Manifest = '{ "version": 1, "modules": { "git": [ { "source": "git/missing", "target": "{home}/.gitignore" } ] } }'; Source = 'git/missing' })
@@ -588,7 +607,7 @@ function Test-Ac13
 
 function Test-Ac14
 {
-    Start-Criterion 'AC14' 'no repo found'
+    Enter-Criterion 'AC14' 'no repo found'
     $fixture = New-Fixture
     $manifestAbove = $null
     for ($folder = [System.IO.DirectoryInfo]::new($fixture.WorkingDirectory); $folder; $folder = $folder.Parent)
@@ -610,11 +629,11 @@ function Test-Ac15
 {
     param([string] $RealHomeBefore, [string] $RealStateBefore, [string] $RealHome, [string] $RealState)
 
-    Start-Criterion 'AC15' 'HEARTH_HOME and HEARTH_STATE keep hearth in the sandbox'
+    Enter-Criterion 'AC15' 'HEARTH_HOME and HEARTH_STATE keep hearth in the sandbox'
     $fixture = New-Fixture
     $apply = Invoke-Hearth -Fixture $fixture -Arguments @('apply')
     Assert-Check 'apply exits 0' ($apply.ExitCode -eq 0) "exit=$($apply.ExitCode)"
-    Assert-Check 'targets land under HEARTH_HOME' (Test-AllCopies $fixture) 'compared 4 files'
+    Assert-Check 'targets land under HEARTH_HOME' (Test-FixtureCopy $fixture) 'compared 4 files'
     Assert-Check 'State lands under HEARTH_STATE' ((Get-StateEntryCount $fixture) -eq 4) "entries=$(Get-StateEntryCount $fixture)"
     Assert-Check 'real home targets unchanged by the whole run' ((Get-RealHomeSnapshot $RealHome) -eq $RealHomeBefore) $RealHome
     Assert-Check 'real State folder unchanged by the whole run' ((Get-Snapshot $RealState) -eq $RealStateBefore) $RealState
@@ -644,7 +663,7 @@ try
     $realStateBefore = Get-Snapshot $realState
 
     $binFolder = Join-Path $script:WorkRoot 'bin'
-    Write-Host "Publishing hearth to $binFolder"
+    Write-Information "Publishing hearth to $binFolder"
     dotnet publish (Join-Path $script:RepoRoot 'src/Hearth') --configuration Release --output $binFolder --nologo --verbosity quiet
     if ($LASTEXITCODE -ne 0)
     {
@@ -685,11 +704,11 @@ try
 }
 finally
 {
-    Write-Host ''
-    Write-Host "Checks: $script:CheckCount, failed: $($script:Failures.Count)"
+    Write-Information ''
+    Write-Information "Checks: $script:CheckCount, failed: $($script:Failures.Count)"
     foreach ($failure in $script:Failures)
     {
-        Write-Host "FAIL $failure"
+        Write-Information "FAIL $failure"
     }
 
     if ($script:Failures.Count -eq 0 -and (Test-Path -LiteralPath $script:WorkRoot))
@@ -698,7 +717,7 @@ finally
     }
     elseif (Test-Path -LiteralPath $script:WorkRoot)
     {
-        Write-Host "Fixtures kept for inspection: $script:WorkRoot"
+        Write-Information "Fixtures kept for inspection: $script:WorkRoot"
     }
 }
 
