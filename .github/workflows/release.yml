@@ -79,8 +79,11 @@ jobs:
     steps:
       - name: Stop if the release exists
         run: |
-          if gh api "repos/$GH_REPO/releases/tags/$TAG" --silent 2>/dev/null; then
+          if out="$(gh api "repos/$GH_REPO/releases/tags/$TAG" --silent 2>&1)"; then
             echo "::error::The release $TAG already exists. A published release is never replaced."
+            exit 1
+          elif [[ "$out" != *"HTTP 404"* ]]; then
+            echo "::error::Could not check for the release $TAG: $out"
             exit 1
           fi
       - uses: actions/download-artifact@v8
