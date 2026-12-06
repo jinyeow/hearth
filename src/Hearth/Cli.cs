@@ -12,6 +12,12 @@ public static class Cli
             Manifest manifest = ManifestLoader.Load(RepoLocator.FindManifest(commandLine.Repo, host));
             RequireKnownModules(manifest, commandLine.Arguments);
             State state = State.Load(manifest.RepoRoot, host);
+            if (!string.Equals(state.Repo, manifest.RepoRoot, PathComparison.For(host.Os)))
+            {
+                host.Error.WriteLine($"warning: the State was written from the repo {state.Repo}. This run uses {manifest.RepoRoot}.");
+                state = state with { Repo = manifest.RepoRoot };
+            }
+
             Plan plan = Plan.Create(PlacementResolver.Resolve(manifest, host), state, manifest.RepoRoot, host.Os)
                 .For(commandLine.Arguments);
             return commandLine.Verb switch
