@@ -21,7 +21,7 @@ public static class Cli
                 _ => RunImport(plan, manifest, state, host),
             };
         }
-        catch (HearthException exception)
+        catch (Exception exception) when (exception is HearthException or IOException or UnauthorizedAccessException)
         {
             host.Error.WriteLine($"error: {exception.Message}");
             return 1;
