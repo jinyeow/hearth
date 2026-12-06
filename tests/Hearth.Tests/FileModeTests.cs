@@ -26,4 +26,21 @@ public class FileModeTests
         Assert.Equal(UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.UserExecute, File.GetUnixFileMode(sandbox.State));
         Assert.All(Directory.EnumerateFiles(sandbox.State, "*", SearchOption.AllDirectories), path => Assert.Equal(Private, File.GetUnixFileMode(path)));
     }
+
+    [Fact]
+    [UnsupportedOSPlatform("windows")]
+    public void Import_OnLinux_CreatesAPrivateStateFolder()
+    {
+        Assert.SkipUnless(OperatingSystem.IsLinux(), "Unix file modes apply on Linux.");
+        using Sandbox sandbox = new();
+        sandbox.WriteStandardFixture();
+        File.WriteAllText(Path.Combine(sandbox.Home, ".gitignore"), "*.bak\n");
+        Directory.Delete(sandbox.State);
+
+        RunResult import = sandbox.Run("import", "git", "--repo", sandbox.Repo);
+
+        Assert.Equal(0, import.ExitCode);
+        Assert.Equal(UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.UserExecute, File.GetUnixFileMode(sandbox.State));
+        Assert.All(Directory.EnumerateFiles(sandbox.State, "*", SearchOption.AllDirectories), path => Assert.Equal(Private, File.GetUnixFileMode(path)));
+    }
 }
