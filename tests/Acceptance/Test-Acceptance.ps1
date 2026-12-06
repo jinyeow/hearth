@@ -46,9 +46,8 @@ $script:CheckCount = 0
 $script:Criterion = ''
 $script:Hearth = ''
 
-function New-Fixture
+function Initialize-Fixture
 {
-    [CmdletBinding(SupportsShouldProcess)]
     [OutputType([Fixture])]
     param()
 
@@ -60,11 +59,6 @@ function New-Fixture
         State = Join-Path $root 'state'
         WorkingDirectory = Join-Path $root 'cwd'
     }
-    if (-not $PSCmdlet.ShouldProcess($root, 'Create the fixture'))
-    {
-        return $fixture
-    }
-
     foreach ($folder in @($fixture.Repo, $fixture.Home, $fixture.WorkingDirectory))
     {
         New-Item -ItemType Directory -Path $folder -Force | Out-Null
@@ -295,7 +289,7 @@ function Invoke-Preflight
 {
     param()
 
-    $fixture = New-Fixture
+    $fixture = Initialize-Fixture
     $run = Invoke-Hearth -Fixture $fixture -Arguments @('plan')
     if ($run.Output -notmatch "(?m)^State: $([regex]::Escape($fixture.State))\s*$")
     {
@@ -306,7 +300,7 @@ function Invoke-Preflight
 function Test-Ac1
 {
     Enter-Criterion 'AC1' 'plan on an empty home lists 4 adds'
-    $fixture = New-Fixture
+    $fixture = Initialize-Fixture
     $plan = Invoke-Hearth -Fixture $fixture -Arguments @('plan')
     $adds = @($plan.Output -split "`r?`n" | Where-Object { $_ -match '^\s+\+ add\s' }).Count
     Assert-Check 'exit code is 2' ($plan.ExitCode -eq 2) "exit=$($plan.ExitCode)"
@@ -321,7 +315,7 @@ function Test-Ac1
 function Test-Ac2
 {
     Enter-Criterion 'AC2' 'apply then plan converges'
-    $fixture = New-Fixture
+    $fixture = Initialize-Fixture
     $apply = Invoke-Hearth -Fixture $fixture -Arguments @('apply')
     $plan = Invoke-Hearth -Fixture $fixture -Arguments @('plan')
     Assert-Check 'apply exits 0' ($apply.ExitCode -eq 0) "exit=$($apply.ExitCode)"
@@ -335,7 +329,7 @@ function Test-Ac2
 function Test-Ac3
 {
     Enter-Criterion 'AC3' 'an edited source is a modify'
-    $fixture = New-Fixture
+    $fixture = Initialize-Fixture
     Invoke-Hearth -Fixture $fixture -Arguments @('apply') | Out-Null
     Add-Content -LiteralPath (Join-Path $fixture.Repo 'nvim/lua/options.lua') -Value 'vim.o.wrap = false'
     $first = Invoke-Hearth -Fixture $fixture -Arguments @('plan')
@@ -351,7 +345,7 @@ function Test-Ac3
 function Test-Ac4
 {
     Enter-Criterion 'AC4' 'a file removed from the repo is deleted, a user file is kept'
-    $fixture = New-Fixture
+    $fixture = Initialize-Fixture
     Invoke-Hearth -Fixture $fixture -Arguments @('apply') | Out-Null
     Remove-Item -LiteralPath (Join-Path $fixture.Repo 'nvim/lua/keymaps.lua')
     $userFile = Join-Path $fixture.Home '.config/nvim/user.lua'
@@ -366,7 +360,7 @@ function Test-Ac4
 function Test-Ac5
 {
     Enter-Criterion 'AC5' 'an edited target is drift and apply keeps it'
-    $fixture = New-Fixture
+    $fixture = Initialize-Fixture
     Invoke-Hearth -Fixture $fixture -Arguments @('apply') | Out-Null
     $target = Join-Path $fixture.Home '.gitignore'
     [System.IO.File]::WriteAllText($target, "*.tmp`n")
@@ -378,36 +372,24 @@ function Test-Ac5
     Assert-Check 'target keeps the edited bytes' ([System.IO.File]::ReadAllText($target) -eq "*.tmp`n") '.gitignore'
 }
 
-function New-ConflictFixture
+function Initialize-ConflictFixture
 {
-    [CmdletBinding(SupportsShouldProcess)]
     [OutputType([Fixture])]
     param()
 
-    $fixture = New-Fixture
-    if (-not $PSCmdlet.ShouldProcess($fixture.Root, 'Apply, then edit the source and the target'))
-    {
-        return $fixture
-    }
-
+    $fixture = Initialize-Fixture
     Invoke-Hearth -Fixture $fixture -Arguments @('apply') | Out-Null
     Add-Content -LiteralPath (Join-Path $fixture.Repo 'git/gitignore') -Value '*.bak'
     [System.IO.File]::WriteAllText((Join-Path $fixture.Home '.gitignore'), "*.tmp`n")
     return $fixture
 }
 
-function New-UnmanagedFixture
+function Initialize-UnmanagedFixture
 {
-    [CmdletBinding(SupportsShouldProcess)]
     [OutputType([Fixture])]
     param()
 
-    $fixture = New-Fixture
-    if (-not $PSCmdlet.ShouldProcess($fixture.Root, 'Write an unmanaged target'))
-    {
-        return $fixture
-    }
-
+    $fixture = Initialize-Fixture
     [System.IO.File]::WriteAllText((Join-Path $fixture.Home '.gitignore'), "*.mine`n")
     return $fixture
 }
@@ -415,7 +397,7 @@ function New-UnmanagedFixture
 function Test-Ac6
 {
     Enter-Criterion 'AC6' 'a conflict blocks apply'
-    $fixture = New-ConflictFixture
+    $fixture = Initialize-ConflictFixture
     $before = Get-Snapshot $fixture.Home
     $apply = Invoke-Hearth -Fixture $fixture -Arguments @('apply')
     Assert-Check 'apply exits 3' ($apply.ExitCode -eq 3) "exit=$($apply.ExitCode)"
@@ -426,7 +408,7 @@ function Test-Ac6
 function Test-Ac7
 {
     Enter-Criterion 'AC7' '--force and --backup'
-    $fixture = New-ConflictFixture
+    $fixture = Initialize-ConflictFixture
     $source = Join-Path $fixture.Repo 'git/gitignore'
     $target = Join-Path $fixture.Home '.gitignore'
     $force = Invoke-Hearth -Fixture $fixture -Arguments @('apply', '--force')
@@ -434,7 +416,7 @@ function Test-Ac7
     Assert-Check '--force: target matches source' (Test-SameContent $source $target) '.gitignore'
     Assert-Check '--force: no backup folder' (-not (Test-Path -LiteralPath (Join-Path $fixture.State 'backups'))) 'backups'
 
-    $fixture = New-ConflictFixture
+    $fixture = Initialize-ConflictFixture
     $source = Join-Path $fixture.Repo 'git/gitignore'
     $target = Join-Path $fixture.Home '.gitignore'
     $backup = Invoke-Hearth -Fixture $fixture -Arguments @('apply', '--force', '--backup')
@@ -443,7 +425,7 @@ function Test-Ac7
     Assert-Check '--force --backup: target matches source' (Test-SameContent $source $target) '.gitignore'
     Assert-Check '--backup holds the replaced bytes' ($saved.Count -eq 1 -and [System.IO.File]::ReadAllText($saved[0].FullName) -eq "*.tmp`n") "backups found=$($saved.Count)"
 
-    $fixture = New-UnmanagedFixture
+    $fixture = Initialize-UnmanagedFixture
     $unmanaged = Invoke-Hearth -Fixture $fixture -Arguments @('apply', '--force')
     Assert-Check '--force on the AC8 state exits 0' ($unmanaged.ExitCode -eq 0) "exit=$($unmanaged.ExitCode)"
     Assert-Check '--force on the AC8 state: .gitignore matches source' (Test-SameContent (Join-Path $fixture.Repo 'git/gitignore') (Join-Path $fixture.Home '.gitignore')) '.gitignore'
@@ -452,7 +434,7 @@ function Test-Ac7
 function Test-Ac8
 {
     Enter-Criterion 'AC8' 'an unmanaged target is skipped'
-    $fixture = New-UnmanagedFixture
+    $fixture = Initialize-UnmanagedFixture
     $plan = Invoke-Hearth -Fixture $fixture -Arguments @('plan')
     $apply = Invoke-Hearth -Fixture $fixture -Arguments @('apply')
     $others = @(Get-FixtureFile -Fixture $fixture | Select-Object -Skip 1 | Where-Object { -not (Test-SameContent $_.Source $_.Target) }).Count
@@ -466,7 +448,7 @@ function Test-Ac8
 function Test-Ac9
 {
     Enter-Criterion 'AC9' 'import then apply adopts an unmanaged target'
-    $fixture = New-UnmanagedFixture
+    $fixture = Initialize-UnmanagedFixture
     Invoke-Hearth -Fixture $fixture -Arguments @('apply') | Out-Null
     $before = Get-Snapshot $fixture.Home
     $import = Invoke-Hearth -Fixture $fixture -Arguments @('import', 'git')
@@ -483,7 +465,7 @@ function Test-Ac9
 function Test-Ac10
 {
     Enter-Criterion 'AC10' 'a Windows junction is replaced with copies'
-    $fixture = New-Fixture
+    $fixture = Initialize-Fixture
     $nvimTarget = Join-Path $fixture.Home '.config/nvim'
     New-Item -ItemType Directory -Path (Split-Path -Parent $nvimTarget) -Force | Out-Null
     New-Item -ItemType Junction -Path $nvimTarget -Target (Join-Path $fixture.Repo 'nvim') | Out-Null
@@ -502,7 +484,7 @@ function Test-Ac10
 function Test-Ac11
 {
     Enter-Criterion 'AC11' 'Linux symlinks are replaced with copies'
-    $fixture = New-Fixture
+    $fixture = Initialize-Fixture
     $nvimTarget = Join-Path $fixture.Home '.config/nvim'
     $gitTarget = Join-Path $fixture.Home '.gitignore'
     New-Item -ItemType Directory -Path (Split-Path -Parent $nvimTarget) -Force | Out-Null
@@ -522,7 +504,7 @@ function Test-Ac11
 function Test-Ac12
 {
     Enter-Criterion 'AC12' 'per-OS targets and path tokens'
-    $fixture = New-Fixture
+    $fixture = Initialize-Fixture
     $manifest = @{
         Fixture = $fixture
         RelativePath = 'hearth.jsonc'
@@ -571,7 +553,7 @@ function Test-Ac12
         Assert-Check 'Windows-only Placement is absent' (-not ($plan.Output -match 'windows-only')) 'windows-only'
         foreach ($token in @('{localappdata}', '{appdata}', '{documents}'))
         {
-            $tokenFixture = New-Fixture
+            $tokenFixture = Initialize-Fixture
             $manifest = @{ Fixture = $tokenFixture; RelativePath = 'hearth.jsonc'; Content = "{ `"version`": 1, `"modules`": { `"git`": [ { `"source`": `"git/gitignore`", `"target`": `"$token/file`" } ] } }" }
             Write-RepoFile @manifest
             $run = Invoke-Hearth -Fixture $tokenFixture -Arguments @('plan')
@@ -590,7 +572,7 @@ function Test-Ac13
     {
         foreach ($verb in @('plan', 'apply', 'import'))
         {
-            $fixture = New-Fixture
+            $fixture = Initialize-Fixture
             $manifest = @{ Fixture = $fixture; RelativePath = 'hearth.jsonc'; Content = $case.Manifest }
             Write-RepoFile @manifest
             $homeBefore = Get-Snapshot $fixture.Home
@@ -608,7 +590,7 @@ function Test-Ac13
 function Test-Ac14
 {
     Enter-Criterion 'AC14' 'no repo found'
-    $fixture = New-Fixture
+    $fixture = Initialize-Fixture
     $manifestAbove = $null
     for ($folder = [System.IO.DirectoryInfo]::new($fixture.WorkingDirectory); $folder; $folder = $folder.Parent)
     {
@@ -630,7 +612,7 @@ function Test-Ac15
     param([string] $RealHomeBefore, [string] $RealStateBefore, [string] $RealHome, [string] $RealState)
 
     Enter-Criterion 'AC15' 'HEARTH_HOME and HEARTH_STATE keep hearth in the sandbox'
-    $fixture = New-Fixture
+    $fixture = Initialize-Fixture
     $apply = Invoke-Hearth -Fixture $fixture -Arguments @('apply')
     Assert-Check 'apply exits 0' ($apply.ExitCode -eq 0) "exit=$($apply.ExitCode)"
     Assert-Check 'targets land under HEARTH_HOME' (Test-FixtureCopy $fixture) 'compared 4 files'
