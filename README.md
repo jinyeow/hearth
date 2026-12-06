@@ -53,11 +53,13 @@ version=0.1.0-rc.1
 base=https://github.com/jinyeow/hearth/releases/download/v$version
 curl -fsSLO "$base/hearth-$version-linux-x64.tar.gz"
 curl -fsSLO "$base/SHA256SUMS"
-sha256sum --ignore-missing -c SHA256SUMS
-mkdir -p ~/.local/bin
-tar -xzf "hearth-$version-linux-x64.tar.gz" -C ~/.local/bin
+sha256sum --ignore-missing -c SHA256SUMS &&
+  mkdir -p ~/.local/bin &&
+  tar -xzf "hearth-$version-linux-x64.tar.gz" -C ~/.local/bin
 hearth --version
 ```
+
+If the shell cannot find `hearth`, add `~/.local/bin` to your `PATH`.
 
 ## Build
 
