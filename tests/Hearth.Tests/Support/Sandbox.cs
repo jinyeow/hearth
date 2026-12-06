@@ -92,6 +92,12 @@ public sealed class Sandbox : IDisposable
         }
     }
 
+    public Dictionary<string, byte[]> SnapshotRepo()
+    {
+        return Directory.EnumerateFiles(Repo, "*", SearchOption.AllDirectories)
+            .ToDictionary(path => Path.GetRelativePath(Repo, path), File.ReadAllBytes);
+    }
+
     public int ReadStateEntryCount()
     {
         using JsonDocument state = JsonDocument.Parse(File.ReadAllText(Path.Combine(State, "state.json")));
@@ -102,7 +108,9 @@ public sealed class Sandbox : IDisposable
     {
         foreach (string path in Directory.EnumerateFileSystemEntries(Home, "*", SearchOption.AllDirectories))
         {
-            Assert.Null(new FileInfo(path).LinkTarget);
+            FileInfo entry = new(path);
+            Assert.Null(entry.LinkTarget);
+            Assert.False(entry.Attributes.HasFlag(FileAttributes.ReparsePoint), $"{path} is a reparse point.");
         }
     }
 

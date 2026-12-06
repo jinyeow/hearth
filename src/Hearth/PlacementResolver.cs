@@ -32,12 +32,12 @@ public static class PlacementResolver
     {
         if (!Directory.Exists(sourcePath))
         {
-            return [new Placement(module, sourcePath, targetPath)];
+            return [new Placement(module, sourcePath, targetPath, targetPath)];
         }
 
         return Directory.EnumerateFiles(sourcePath, "*", SearchOption.AllDirectories)
             .Select(file => Path.GetRelativePath(sourcePath, file))
             .Order(StringComparer.Ordinal)
-            .Select(relative => new Placement(module, Path.Combine(sourcePath, relative), Path.Combine(targetPath, relative)));
+            .Select(relative => new Placement(module, Path.Combine(sourcePath, relative), Path.Combine(targetPath, relative), targetPath));
     }
 }

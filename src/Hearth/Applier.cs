@@ -24,6 +24,7 @@ public static class Applier
             byte[] content = File.ReadAllBytes(placement.SourcePath);
             string hash = ContentHash.Of(content);
             StoreContent(hash, content, host);
+            Links.RemoveAbove(placement);
             TargetWriter.Write(placement.TargetPath, content);
             current = current.With(Record(placement, manifest, hash), host.Os);
             current.Save(host);
