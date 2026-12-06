@@ -60,4 +60,23 @@ public class ManifestErrorTests
         Assert.Empty(Directory.EnumerateFileSystemEntries(sandbox.Home));
         Assert.Empty(Directory.EnumerateFileSystemEntries(sandbox.State));
     }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void Plan_WithSourceOutsideTheRepo_FailsNamingManifestAndSource(bool rooted)
+    {
+        using Sandbox sandbox = new();
+        File.WriteAllText(Path.Combine(sandbox.Root, "secret.txt"), "secret\n");
+        string source = rooted ? Path.Combine(sandbox.Root, "secret.txt").Replace('\\', '/') : "../secret.txt";
+        sandbox.WriteManifest($$"""
+            { "version": 1, "modules": { "git": [ { "source": "{{source}}", "target": "{home}/.secret" } ] } }
+            """);
+
+        RunResult result = sandbox.Run("plan", "--repo", sandbox.Repo);
+
+        Assert.Equal(1, result.ExitCode);
+        Assert.Contains(Path.Combine(sandbox.Repo, "hearth.jsonc"), result.Error, StringComparison.Ordinal);
+        Assert.Contains($"the source '{source}' is outside the repo", result.Error, StringComparison.Ordinal);
+    }
 }

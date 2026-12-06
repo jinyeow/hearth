@@ -89,7 +89,16 @@ public static class ManifestLoader
             ? ReadTarget(manifestPath, module, index, source, target)
             : throw Error(manifestPath, $"{location} (source '{source}') has no 'target'.");
 
-        string sourcePath = Path.Combine(repoRoot, source);
+        string sourcePath = Path.GetFullPath(Path.Combine(repoRoot, source));
+        string relativeSource = Path.GetRelativePath(repoRoot, sourcePath);
+        if (Path.IsPathRooted(source)
+            || Path.IsPathFullyQualified(relativeSource)
+            || relativeSource == ".."
+            || relativeSource.StartsWith(".." + Path.DirectorySeparatorChar, StringComparison.Ordinal))
+        {
+            throw Error(manifestPath, $"{declaration.Describe()}: the source '{source}' is outside the repo.");
+        }
+
         if (!File.Exists(sourcePath) && !Directory.Exists(sourcePath))
         {
             throw Error(manifestPath, $"{declaration.Describe()}: the source does not exist: {sourcePath}");
