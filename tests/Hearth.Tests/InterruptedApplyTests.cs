@@ -48,4 +48,21 @@ public class InterruptedApplyTests
         Assert.Equal("*.mine\n", File.ReadAllText(target));
         Assert.Equal(0, sandbox.ReadStateEntryCount());
     }
+
+    [Theory]
+    [InlineData("{ not json", "invalid pending write: ")]
+    [InlineData("""{ "target": "/x", "module": "git", "source": "git/gitignore" }""", "a pending write needs 'target', 'module', 'source' and 'sha256'.")]
+    public void Plan_WithABrokenPendingWrite_FailsNamingTheFile(string pending, string expected)
+    {
+        using Sandbox sandbox = new();
+        sandbox.WriteStandardFixture();
+        Directory.CreateDirectory(sandbox.State);
+        string pendingPath = Path.Combine(sandbox.State, "pending.json");
+        File.WriteAllText(pendingPath, pending);
+
+        RunResult plan = sandbox.Run("plan", "--repo", sandbox.Repo);
+
+        Assert.Equal(1, plan.ExitCode);
+        Assert.Contains($"{pendingPath}: {expected}", plan.Error, StringComparison.Ordinal);
+    }
 }
