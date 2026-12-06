@@ -1,0 +1,25 @@
+# hearth
+
+hearth is a declarative dotfiles manager. It treats a dotfiles repo as the desired state of a machine's configuration files and deploys it idempotently.
+
+## Language
+
+**Manifest**:
+The declaration in a dotfiles repo of every **Placement** hearth deploys, with sensible defaults that each entry can override.
+_Avoid_: link table, config, template
+
+**Placement**:
+One source in the dotfiles repo deployed to one target path on a machine.
+_Avoid_: link, symlink, mapping
+
+**State**:
+The per-machine record of every **Placement** hearth has deployed and what it last wrote there. hearth owns exactly the targets in its **State**.
+_Avoid_: lock file, cache
+
+**Plan**:
+The preview of what deploying the **Manifest** would change on a machine, listed per **Placement** as add, modify, delete or no change, without changing anything.
+_Avoid_: dry run, what-if, diff
+
+**Drift**:
+A difference between a target on a machine and what the **State** says hearth last wrote there.
+_Avoid_: local change, out of sync
