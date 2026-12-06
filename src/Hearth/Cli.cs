@@ -17,7 +17,7 @@ public static class Cli
             return commandLine.Verb switch
             {
                 "plan" => RunPlan(plan, manifest, host),
-                "apply" => RunApply(plan, manifest, state, host),
+                "apply" => RunApply(plan, manifest, state, host, commandLine),
                 _ => RunImport(plan, manifest, state, host),
             };
         }
@@ -51,8 +51,18 @@ public static class Cli
         return plan.HasChanges ? 2 : 0;
     }
 
-    private static int RunApply(Plan plan, Manifest manifest, State state, HostEnvironment host)
+    private static int RunApply(Plan plan, Manifest manifest, State state, HostEnvironment host, CommandLine commandLine)
     {
+        if (commandLine.Force)
+        {
+            if (commandLine.Backup)
+            {
+                Applier.BackUp(plan.Overridable, host);
+            }
+
+            plan = plan.RepoWins();
+        }
+
         PlanPrinter.Write(plan, manifest, host);
         if (plan.HasConflict)
         {

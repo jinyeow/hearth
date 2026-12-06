@@ -11,7 +11,7 @@ public enum PlanAction
     Unchanged,
 }
 
-public sealed record PlanEntry(Placement Placement, PlanAction Action);
+public sealed record PlanEntry(Placement Placement, PlanAction Action, bool Removed);
 
 public sealed record Plan(IReadOnlyList<PlanEntry> Entries)
 {
@@ -22,14 +22,24 @@ public sealed record Plan(IReadOnlyList<PlanEntry> Entries)
     public static Plan Create(IReadOnlyList<Placement> placements, State state, string repoRoot, HostOs os)
     {
         StringComparison comparison = PathComparison.For(os);
-        List<PlanEntry> entries = placements.Select(placement => new PlanEntry(placement, Classify(placement, state, os))).ToList();
+        List<PlanEntry> entries = placements.Select(placement => new PlanEntry(placement, Classify(placement, state, os), Removed: false)).ToList();
         foreach (StateEntry stale in state.Entries.Where(entry => !placements.Any(placement => string.Equals(placement.TargetPath, entry.Target, comparison))))
         {
             Placement placement = new(stale.Module, Path.Combine(repoRoot, stale.Source), stale.Target);
-            entries.Add(new PlanEntry(placement, ClassifyStale(stale)));
+            entries.Add(new PlanEntry(placement, ClassifyStale(stale), Removed: true));
         }
 
         return new Plan(entries);
+    }
+
+    public IReadOnlyList<PlanEntry> Overridable =>
+        Entries.Where(entry => entry.Action is PlanAction.Unmanaged or PlanAction.Conflict).ToList();
+
+    public Plan RepoWins()
+    {
+        return new Plan(Entries.Select(entry => entry.Action is PlanAction.Unmanaged or PlanAction.Conflict
+            ? entry with { Action = entry.Removed ? PlanAction.Delete : PlanAction.Modify }
+            : entry).ToList());
     }
 
     public Plan For(IReadOnlyCollection<string> modules)

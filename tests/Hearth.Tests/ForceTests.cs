@@ -1,0 +1,82 @@
+using Hearth.Tests.Support;
+
+namespace Hearth.Tests;
+
+public class ForceTests
+{
+    private const string EditedTarget = "*.log\n*.bak\n";
+
+    [Fact]
+    [Trait("AC", "AC7")]
+    public void ApplyForce_OnConflict_MakesTheRepoWinAndBacksUpOnlyWhenAsked()
+    {
+        using Sandbox forced = ArrangeConflict();
+        using Sandbox backedUp = ArrangeConflict();
+
+        RunResult force = forced.Run("apply", "--force", "--repo", forced.Repo);
+        RunResult forceBackup = backedUp.Run("apply", "--force", "--backup", "--repo", backedUp.Repo);
+
+        Assert.Equal(0, force.ExitCode);
+        AssertTargetMatchesSource(forced);
+        Assert.False(Directory.Exists(Path.Combine(forced.State, "backups")));
+        Assert.Equal(0, forceBackup.ExitCode);
+        AssertTargetMatchesSource(backedUp);
+        string backup = Assert.Single(Directory.EnumerateFiles(Path.Combine(backedUp.State, "backups"), "*", SearchOption.AllDirectories));
+        Assert.Equal(EditedTarget, File.ReadAllText(backup));
+    }
+
+    [Fact]
+    public void ApplyForce_OnUnmanagedTarget_ReplacesIt()
+    {
+        using Sandbox sandbox = new();
+        sandbox.WriteStandardFixture();
+        File.WriteAllText(Path.Combine(sandbox.Home, ".gitignore"), EditedTarget);
+
+        RunResult apply = sandbox.Run("apply", "--force", "--repo", sandbox.Repo);
+
+        Assert.Equal(0, apply.ExitCode);
+        AssertTargetMatchesSource(sandbox);
+        Assert.Equal(4, sandbox.ReadStateEntryCount());
+    }
+
+    [Fact]
+    public void ApplyForce_OnEditedTargetOfRemovedPlacement_DeletesIt()
+    {
+        using Sandbox sandbox = new();
+        sandbox.ApplyStandardFixture();
+        File.Delete(Path.Combine(sandbox.Repo, "git", "gitignore"));
+        sandbox.WriteManifest("""
+            {
+              "version": 1,
+              "modules": {
+                "git": [],
+                "neovim": [ { "source": "nvim", "target": "{home}/.config/nvim" } ],
+              },
+            }
+            """);
+        string target = Path.Combine(sandbox.Home, ".gitignore");
+        File.WriteAllText(target, EditedTarget);
+
+        RunResult apply = sandbox.Run("apply", "--force", "--repo", sandbox.Repo);
+
+        Assert.Equal(0, apply.ExitCode);
+        Assert.False(File.Exists(target));
+        Assert.Equal(3, sandbox.ReadStateEntryCount());
+    }
+
+    private static Sandbox ArrangeConflict()
+    {
+        Sandbox sandbox = new();
+        sandbox.ApplyStandardFixture();
+        sandbox.WriteRepoFile("git/gitignore", "*.log\n*.tmp\n");
+        File.WriteAllText(Path.Combine(sandbox.Home, ".gitignore"), EditedTarget);
+        return sandbox;
+    }
+
+    private static void AssertTargetMatchesSource(Sandbox sandbox)
+    {
+        Assert.Equal(
+            File.ReadAllBytes(Path.Combine(sandbox.Repo, "git", "gitignore")),
+            File.ReadAllBytes(Path.Combine(sandbox.Home, ".gitignore")));
+    }
+}

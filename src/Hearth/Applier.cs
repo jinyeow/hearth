@@ -1,8 +1,12 @@
+using System.Globalization;
+
 namespace Hearth;
 
 public static class Applier
 {
     public const string ContentFolderName = "content";
+
+    public const string BackupFolderName = "backups";
 
     public static void Apply(Plan plan, Manifest manifest, State state, HostEnvironment host)
     {
@@ -42,6 +46,25 @@ public static class Applier
         }
 
         return imported;
+    }
+
+    public static void BackUp(IEnumerable<PlanEntry> entries, HostEnvironment host)
+    {
+        string backupFolder = Path.Combine(
+            host.StateDirectory,
+            BackupFolderName,
+            DateTime.UtcNow.ToString("yyyyMMdd'T'HHmmssfff'Z'", CultureInfo.InvariantCulture));
+        foreach (PlanEntry entry in entries.Where(entry => File.Exists(entry.Placement.TargetPath)))
+        {
+            BackUp(entry.Placement.TargetPath, backupFolder);
+        }
+    }
+
+    private static void BackUp(string target, string backupFolder)
+    {
+        string relative = Path.GetRelativePath(Path.GetPathRoot(target)!, target);
+        string root = Path.GetPathRoot(target)!.TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar, ':');
+        TargetWriter.Write(Path.Combine(backupFolder, root, relative), File.ReadAllBytes(target));
     }
 
     private static StateEntry Record(Placement placement, Manifest manifest, string hash)
