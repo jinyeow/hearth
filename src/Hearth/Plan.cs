@@ -60,6 +60,11 @@ public sealed record Plan(IReadOnlyList<PlanEntry> Entries)
 
     private static PlanAction Classify(Placement placement, State state, HostOs os)
     {
+        if (Links.Topmost(placement) is not null)
+        {
+            return PlanAction.Modify;
+        }
+
         if (!File.Exists(placement.TargetPath))
         {
             return PlanAction.Add;
@@ -69,11 +74,6 @@ public sealed record Plan(IReadOnlyList<PlanEntry> Entries)
         if (recorded is null)
         {
             return PlanAction.Unmanaged;
-        }
-
-        if (Links.Topmost(placement) is not null)
-        {
-            return PlanAction.Modify;
         }
 
         bool sourceChanged = ContentHash.OfFile(placement.SourcePath) != recorded.Sha256;

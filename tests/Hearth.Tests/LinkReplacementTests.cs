@@ -77,15 +77,36 @@ public class LinkReplacementTests
     }
 
     [Fact]
-    public void Apply_AfterImportedLinkedFolderLeavesTheManifest_DropsItFromStateAndTouchesNothing()
+    public void Apply_WhenTargetFolderLinksOutsideTheRepo_ReplacesEveryTargetUnderItWithACopy()
     {
         Assert.SkipUnless(OperatingSystem.IsLinux(), "This case uses Linux symlinks.");
         using Sandbox sandbox = new();
         sandbox.WriteStandardFixture();
+        string otherFolder = Path.Combine(sandbox.Root, "other", "nvim");
+        Directory.CreateDirectory(otherFolder);
+        File.WriteAllText(Path.Combine(otherFolder, "init.lua"), "-- old checkout\n");
         string nvimTarget = Path.Combine(sandbox.Home, ".config", "nvim");
         Directory.CreateDirectory(Path.GetDirectoryName(nvimTarget)!);
+        Directory.CreateSymbolicLink(nvimTarget, otherFolder);
+
+        RunResult apply = sandbox.Run("apply", "--repo", sandbox.Repo);
+
+        Assert.Equal(0, apply.ExitCode);
+        Assert.Null(new DirectoryInfo(nvimTarget).LinkTarget);
+        Assert.Equal(File.ReadAllText(Path.Combine(sandbox.Repo, "nvim", "init.lua")), File.ReadAllText(Path.Combine(nvimTarget, "init.lua")));
+        Assert.Equal("-- old checkout\n", File.ReadAllText(Path.Combine(otherFolder, "init.lua")));
+        Assert.Equal(4, sandbox.ReadStateEntryCount());
+    }
+
+    [Fact]
+    public void Apply_AfterLinkedFolderLeavesTheManifest_DropsItFromStateAndTouchesNothing()
+    {
+        Assert.SkipUnless(OperatingSystem.IsLinux(), "This case uses Linux symlinks.");
+        using Sandbox sandbox = new();
+        sandbox.ApplyStandardFixture();
+        string nvimTarget = Path.Combine(sandbox.Home, ".config", "nvim");
+        Directory.Delete(nvimTarget, recursive: true);
         Directory.CreateSymbolicLink(nvimTarget, Path.Combine(sandbox.Repo, "nvim"));
-        Assert.Equal(0, sandbox.Run("import", "neovim", "--repo", sandbox.Repo).ExitCode);
         sandbox.WriteManifest("""
             {
               "version": 1,
@@ -108,15 +129,14 @@ public class LinkReplacementTests
     }
 
     [Fact]
-    public void Plan_AfterImportedLinkedFolderLeavesTheManifestAndAFileChanges_NotesTheConflictIsUnderALinkedFolder()
+    public void Plan_AfterLinkedFolderLeavesTheManifestAndAFileChanges_NotesTheConflictIsUnderALinkedFolder()
     {
         Assert.SkipUnless(OperatingSystem.IsLinux(), "This case uses Linux symlinks.");
         using Sandbox sandbox = new();
-        sandbox.WriteStandardFixture();
+        sandbox.ApplyStandardFixture();
         string nvimTarget = Path.Combine(sandbox.Home, ".config", "nvim");
-        Directory.CreateDirectory(Path.GetDirectoryName(nvimTarget)!);
+        Directory.Delete(nvimTarget, recursive: true);
         Directory.CreateSymbolicLink(nvimTarget, Path.Combine(sandbox.Repo, "nvim"));
-        Assert.Equal(0, sandbox.Run("import", "neovim", "--repo", sandbox.Repo).ExitCode);
         sandbox.WriteManifest("""{ "version": 1, "modules": {} }""");
         File.AppendAllText(Path.Combine(sandbox.Repo, "nvim", "init.lua"), "vim.o.wrap = false\n");
 
