@@ -81,4 +81,18 @@ public class CompareTests
 
         sandbox.AssertNoLinks();
     }
+
+    [Fact]
+    public void Plan_WhenSourceAndTargetBothChanged_ExitsThree()
+    {
+        using Sandbox sandbox = new();
+        sandbox.ApplyStandardFixture();
+        sandbox.WriteRepoFile("git/gitignore", "*.log\n*.tmp\n");
+        File.WriteAllText(Path.Combine(sandbox.Home, ".gitignore"), "*.log\n*.bak\n");
+
+        RunResult plan = sandbox.Run("plan", "--repo", sandbox.Repo);
+
+        Assert.Equal(3, plan.ExitCode);
+        Assert.Contains("  x conflict   " + Sandbox.HomePath(".gitignore"), plan.Output, StringComparison.Ordinal);
+    }
 }
