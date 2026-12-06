@@ -68,7 +68,7 @@ public static class Applier
     private static void BackUp(string target, string backupFolder)
     {
         string relative = Path.GetRelativePath(Path.GetPathRoot(target)!, target);
-        string root = Path.GetPathRoot(target)!.TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar, ':');
+        string root = string.Join('_', Path.GetPathRoot(target)!.Split(['\\', '/', ':', '?'], StringSplitOptions.RemoveEmptyEntries));
         TargetWriter.Write(Path.Combine(backupFolder, root, relative), File.ReadAllBytes(target), TargetWriter.PrivateFile);
     }
 
