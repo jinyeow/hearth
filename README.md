@@ -80,6 +80,8 @@ On Linux, the State folder has mode `0700` and its files have mode `0600`. Each 
 
 `apply` and `import` hold the file `hearth.lock` in the State folder while they run. A second `apply` or `import` that starts meanwhile exits 1 and changes nothing.
 
+Before `apply` writes a target, it saves the State entry for that target in `pending.json` in the State folder. If a run stops after the write but before the State is saved, the next run records that entry when the target's bytes still match it.
+
 ## Tests
 
 ```bash

@@ -19,6 +19,8 @@ public static class Cli
                 state = state with { Repo = manifest.RepoRoot };
             }
 
+            state = commandLine.Verb == "plan" ? WriteIntent.Reconcile(state, host) : WriteIntent.Settle(state, host);
+
             Plan plan = Plan.Create(PlacementResolver.Resolve(manifest, host), state, commandLine.Arguments, manifest.RepoRoot, host.Home, host.Os);
             return commandLine.Verb switch
             {

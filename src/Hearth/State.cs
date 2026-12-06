@@ -9,7 +9,7 @@ public sealed record State(int Version, string Repo, IReadOnlyList<StateEntry> E
     public const int SupportedVersion = 1;
     public const string FileName = "state.json";
 
-    private static readonly JsonSerializerOptions SerializerOptions = new()
+    internal static readonly JsonSerializerOptions SerializerOptions = new()
     {
         PropertyNamingPolicy = JsonNamingPolicy.CamelCase,
         WriteIndented = true,

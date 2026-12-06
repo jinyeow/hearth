@@ -28,11 +28,15 @@ public static class Applier
             byte[] content = File.ReadAllBytes(placement.SourcePath);
             string hash = ContentHash.Of(content);
             StoreContent(hash, content, host);
+            StateEntry recorded = Record(placement, manifest, hash);
+            WriteIntent.Record(recorded, host);
             Links.RemoveAbove(placement);
             TargetWriter.Write(placement.TargetPath, content, TargetWriter.ModeOf(placement.SourcePath));
-            current = current.With(Record(placement, manifest, hash), host.Os);
+            current = current.With(recorded, host.Os);
             current.Save(host);
         }
+
+        WriteIntent.Clear(host);
     }
 
     public static IReadOnlyList<Placement> Import(Plan plan, Manifest manifest, State state, HostEnvironment host)
