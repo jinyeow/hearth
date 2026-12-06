@@ -80,6 +80,26 @@ public class ForceTests
         Assert.Equal(["*.log\n", "vim.o.number = true\n"], backups);
     }
 
+    [Fact]
+    public void ApplyBackup_OnWindows_KeepsACopyOfADevicePathTarget()
+    {
+        Assert.SkipUnless(OperatingSystem.IsWindows(), "Device paths exist only on Windows.");
+        using Sandbox sandbox = new();
+        sandbox.WriteRepoFile("git/gitignore", "*.log\n");
+        sandbox.WriteManifest("""
+            { "version": 1, "modules": { "git": [ { "source": "git/gitignore", "target": "\\\\?\\{home}\\.gitignore" } ] } }
+            """);
+        Assert.Equal(0, sandbox.Run("apply", "--repo", sandbox.Repo).ExitCode);
+        sandbox.WriteRepoFile("git/gitignore", "*.log\n*.tmp\n");
+
+        RunResult apply = sandbox.Run("apply", "--backup", "--repo", sandbox.Repo);
+
+        Assert.Equal(0, apply.ExitCode);
+        Assert.Equal("*.log\n*.tmp\n", File.ReadAllText(Path.Combine(sandbox.Home, ".gitignore")));
+        string backup = Assert.Single(Directory.EnumerateFiles(Path.Combine(sandbox.State, "backups"), "*", SearchOption.AllDirectories));
+        Assert.Equal("*.log\n", File.ReadAllText(backup));
+    }
+
     private static Sandbox ArrangeConflict()
     {
         Sandbox sandbox = new();
