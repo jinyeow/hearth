@@ -1,0 +1,96 @@
+namespace Hearth;
+
+public static class Cli
+{
+    private static readonly string[] Verbs = ["plan", "apply", "import"];
+
+    public static int Run(string[] args, HostEnvironment host)
+    {
+        try
+        {
+            host = host.WithOverrides();
+            CommandLine commandLine = CommandLine.Parse(args, Verbs);
+            Manifest manifest = ManifestLoader.Load(RepoLocator.FindManifest(commandLine.Repo, host));
+            RequireKnownModules(manifest, commandLine.Arguments);
+            using FileStream? stateLock = commandLine.Verb == "plan" ? null : StateLock.Acquire(host.StateDirectory);
+            State state = State.Load(manifest.RepoRoot, host);
+            if (!string.Equals(state.Repo, manifest.RepoRoot, PathComparison.For(host.Os)))
+            {
+                host.Error.WriteLine($"warning: the State was written from the repo {state.Repo}. This run uses {manifest.RepoRoot}.");
+                state = state with { Repo = manifest.RepoRoot };
+            }
+
+            state = commandLine.Verb == "plan" ? WriteIntent.Reconcile(state, host) : WriteIntent.Settle(state, host);
+
+            Plan plan = Plan.Create(PlacementResolver.Resolve(manifest, host), state, commandLine.Arguments, manifest.RepoRoot, host.Home, host.Os);
+            return commandLine.Verb switch
+            {
+                "plan" => RunPlan(plan, manifest, host),
+                "apply" => RunApply(plan, manifest, state, host, commandLine),
+                _ => RunImport(plan, manifest, state, host),
+            };
+        }
+        catch (Exception exception) when (exception is HearthException or IOException or UnauthorizedAccessException)
+        {
+            host.Error.WriteLine($"error: {exception.Message}");
+            return 1;
+        }
+    }
+
+    private static void RequireKnownModules(Manifest manifest, IReadOnlyList<string> modules)
+    {
+        foreach (string module in modules)
+        {
+            if (!manifest.Modules.Any(declared => declared.Name == module))
+            {
+                string declaredNames = string.Join(", ", manifest.Modules.Select(declared => declared.Name));
+                throw new HearthException($"{manifest.Path}: no module named '{module}'. The Manifest declares: {declaredNames}.");
+            }
+        }
+    }
+
+    private static int RunPlan(Plan plan, Manifest manifest, HostEnvironment host)
+    {
+        PlanPrinter.Write(plan, manifest, host);
+        if (plan.HasConflict)
+        {
+            return 3;
+        }
+
+        return plan.HasChanges ? 2 : 0;
+    }
+
+    private static int RunApply(Plan plan, Manifest manifest, State state, HostEnvironment host, CommandLine commandLine)
+    {
+        if (commandLine.Force)
+        {
+            plan = plan.RepoWins();
+        }
+
+        PlanPrinter.Write(plan, manifest, host);
+        if (plan.HasConflict)
+        {
+            return 3;
+        }
+
+        if (commandLine.Backup)
+        {
+            Applier.BackUp(plan.Replaced, host);
+        }
+
+        Applier.Apply(plan, manifest, state, host);
+        return plan.Count(PlanAction.Unmanaged) > 0 ? 3 : 0;
+    }
+
+    private static int RunImport(Plan plan, Manifest manifest, State state, HostEnvironment host)
+    {
+        IReadOnlyList<Placement> imported = Applier.Import(plan, manifest, state, host);
+        foreach (Placement placement in imported)
+        {
+            host.Output.WriteLine($"imported {PlanPrinter.DisplayPath(placement.TargetPath, host)} into module {placement.Module}");
+        }
+
+        host.Output.WriteLine($"Import: {imported.Count} imported.");
+        return 0;
+    }
+}

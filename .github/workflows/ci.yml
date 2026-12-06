@@ -1,0 +1,36 @@
+name: ci
+
+on:
+  push:
+  pull_request:
+
+jobs:
+  build:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: windows-latest
+            os-only-ac: AC10
+          - os: ubuntu-latest
+            os-only-ac: AC11
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v7
+      - name: Lint PowerShell
+        if: runner.os == 'Linux'
+        shell: pwsh
+        run: |
+          Install-PSResource -Name PSScriptAnalyzer -Version 1.25.0 -Repository PSGallery -TrustRepository -Reinstall
+          $results = Invoke-ScriptAnalyzer -Path tests -Recurse -Severity Warning, Error
+          $results | Format-Table -AutoSize
+          if ($results) { exit 1 }
+      - uses: actions/setup-dotnet@v6
+        with:
+          global-json-file: global.json
+      - run: dotnet build -warnaserror
+      - run: dotnet format --verify-no-changes
+      - run: dotnet test --no-build
+      - run: dotnet test --no-build --filter "AC=${{ matrix.os-only-ac }}" --fail-skips on
+      - run: ./tests/Acceptance/Test-Acceptance.ps1
+        shell: pwsh
