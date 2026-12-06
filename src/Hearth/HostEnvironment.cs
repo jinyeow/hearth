@@ -39,6 +39,38 @@ public sealed record HostEnvironment(
             Console.Error);
     }
 
+    public HostEnvironment WithOverrides()
+    {
+        string? home = AbsoluteOverride("HEARTH_HOME");
+        string? state = AbsoluteOverride("HEARTH_STATE");
+        if (home is null && state is null)
+        {
+            return this;
+        }
+
+        string resolvedHome = home ?? Home;
+        return this with
+        {
+            Home = resolvedHome,
+            StateDirectory = state ?? StateFolder.Resolve(Os, resolvedHome, EnvironmentVariables, KnownFolders.GetValueOrDefault("localappdata", string.Empty)),
+        };
+    }
+
+    private string? AbsoluteOverride(string variable)
+    {
+        if (!EnvironmentVariables.TryGetValue(variable, out string? value) || value.Length == 0)
+        {
+            return null;
+        }
+
+        if (!Path.IsPathFullyQualified(value))
+        {
+            throw new HearthException($"{variable} must be an absolute path, but it is '{value}'.");
+        }
+
+        return Path.GetFullPath(value);
+    }
+
     private static Dictionary<string, string> ResolveKnownFolders(HostOs os)
     {
         if (os != HostOs.Windows)

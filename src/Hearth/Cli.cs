@@ -8,6 +8,7 @@ public static class Cli
     {
         try
         {
+            host = host.WithOverrides();
             CommandLine commandLine = CommandLine.Parse(args, Verbs);
             Manifest manifest = ManifestLoader.Load(RepoLocator.FindManifest(commandLine.Repo, host));
             RequireKnownModules(manifest, commandLine.Arguments);

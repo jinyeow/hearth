@@ -76,6 +76,11 @@ The State records what hearth last wrote to each target.
 - Windows: `%LOCALAPPDATA%\hearth`
 - Linux: `$XDG_STATE_HOME/hearth`, else `$HOME/.local/state/hearth`
 
+Two environment variables move hearth into a sandbox, for example for tests. Each takes an absolute path, and an empty value counts as unset:
+
+- `HEARTH_HOME` replaces the home folder on both operating systems. It sets `{home}`, the `{config}` fallback, the `~` in `plan` output, and the Linux State fallback.
+- `HEARTH_STATE` replaces the State folder on both operating systems. It wins over `XDG_STATE_HOME`.
+
 On Linux, the State folder has mode `0700` and its files have mode `0600`. Each deployed target gets the mode of its source file.
 
 `apply` and `import` hold the file `hearth.lock` in the State folder while they run. A second `apply` or `import` that starts meanwhile exits 1 and changes nothing.
