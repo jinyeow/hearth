@@ -21,10 +21,33 @@ public static class Applier
             string hash = ContentHash.Of(content);
             StoreContent(hash, content, host);
             TargetWriter.Write(placement.TargetPath, content);
-            string source = Path.GetRelativePath(manifest.RepoRoot, placement.SourcePath).Replace('\\', '/');
-            current = current.With(new StateEntry(placement.TargetPath, placement.Module, source, hash), host.Os);
+            current = current.With(Record(placement, manifest, hash), host.Os);
             current.Save(host);
         }
+    }
+
+    public static IReadOnlyList<Placement> Import(Plan plan, Manifest manifest, State state, HostEnvironment host)
+    {
+        State current = state;
+        List<Placement> imported = [];
+        foreach (PlanEntry entry in plan.Entries.Where(entry => entry.Action == PlanAction.Unmanaged))
+        {
+            Placement placement = entry.Placement;
+            byte[] content = File.ReadAllBytes(placement.TargetPath);
+            string hash = ContentHash.Of(content);
+            StoreContent(hash, content, host);
+            current = current.With(Record(placement, manifest, hash), host.Os);
+            current.Save(host);
+            imported.Add(placement);
+        }
+
+        return imported;
+    }
+
+    private static StateEntry Record(Placement placement, Manifest manifest, string hash)
+    {
+        string source = Path.GetRelativePath(manifest.RepoRoot, placement.SourcePath).Replace('\\', '/');
+        return new StateEntry(placement.TargetPath, placement.Module, source, hash);
     }
 
     private static void StoreContent(string hash, byte[] content, HostEnvironment host)

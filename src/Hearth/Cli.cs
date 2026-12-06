@@ -10,11 +10,15 @@ public static class Cli
         {
             CommandLine commandLine = CommandLine.Parse(args, Verbs);
             Manifest manifest = ManifestLoader.Load(RepoLocator.FindManifest(commandLine.Repo, host));
+            RequireKnownModules(manifest, commandLine.Arguments);
+            State state = State.Load(manifest.RepoRoot, host);
+            Plan plan = Plan.Create(PlacementResolver.Resolve(manifest, host), state, manifest.RepoRoot, host.Os)
+                .For(commandLine.Arguments);
             return commandLine.Verb switch
             {
-                "plan" => RunPlan(manifest, host),
-                "apply" => RunApply(manifest, host),
-                _ => 0,
+                "plan" => RunPlan(plan, manifest, host),
+                "apply" => RunApply(plan, manifest, state, host),
+                _ => RunImport(plan, manifest, state, host),
             };
         }
         catch (HearthException exception)
@@ -24,9 +28,20 @@ public static class Cli
         }
     }
 
-    private static int RunPlan(Manifest manifest, HostEnvironment host)
+    private static void RequireKnownModules(Manifest manifest, IReadOnlyList<string> modules)
     {
-        Plan plan = Plan.Create(PlacementResolver.Resolve(manifest, host), State.Load(manifest.RepoRoot, host), manifest.RepoRoot, host.Os);
+        foreach (string module in modules)
+        {
+            if (!manifest.Modules.Any(declared => declared.Name == module))
+            {
+                string declaredNames = string.Join(", ", manifest.Modules.Select(declared => declared.Name));
+                throw new HearthException($"{manifest.Path}: no module named '{module}'. The Manifest declares: {declaredNames}.");
+            }
+        }
+    }
+
+    private static int RunPlan(Plan plan, Manifest manifest, HostEnvironment host)
+    {
         PlanPrinter.Write(plan, manifest, host);
         if (plan.HasConflict)
         {
@@ -36,10 +51,8 @@ public static class Cli
         return plan.HasChanges ? 2 : 0;
     }
 
-    private static int RunApply(Manifest manifest, HostEnvironment host)
+    private static int RunApply(Plan plan, Manifest manifest, State state, HostEnvironment host)
     {
-        State state = State.Load(manifest.RepoRoot, host);
-        Plan plan = Plan.Create(PlacementResolver.Resolve(manifest, host), state, manifest.RepoRoot, host.Os);
         PlanPrinter.Write(plan, manifest, host);
         if (plan.HasConflict)
         {
@@ -47,6 +60,18 @@ public static class Cli
         }
 
         Applier.Apply(plan, manifest, state, host);
+        return plan.Count(PlanAction.Unmanaged) > 0 ? 3 : 0;
+    }
+
+    private static int RunImport(Plan plan, Manifest manifest, State state, HostEnvironment host)
+    {
+        IReadOnlyList<Placement> imported = Applier.Import(plan, manifest, state, host);
+        foreach (Placement placement in imported)
+        {
+            host.Output.WriteLine($"imported {PlanPrinter.DisplayPath(placement.TargetPath, host)} into module {placement.Module}");
+        }
+
+        host.Output.WriteLine($"Import: {imported.Count} imported.");
         return 0;
     }
 }

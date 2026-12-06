@@ -5,6 +5,7 @@ public enum PlanAction
     Add,
     Modify,
     Delete,
+    Unmanaged,
     Drift,
     Conflict,
     Unchanged,
@@ -31,6 +32,13 @@ public sealed record Plan(IReadOnlyList<PlanEntry> Entries)
         return new Plan(entries);
     }
 
+    public Plan For(IReadOnlyCollection<string> modules)
+    {
+        return modules.Count == 0
+            ? this
+            : new Plan(Entries.Where(entry => modules.Contains(entry.Placement.Module)).ToList());
+    }
+
     public int Count(PlanAction action)
     {
         return Entries.Count(entry => entry.Action == action);
@@ -45,10 +53,15 @@ public sealed record Plan(IReadOnlyList<PlanEntry> Entries)
 
     private static PlanAction Classify(Placement placement, State state, HostOs os)
     {
-        StateEntry? recorded = state.Find(placement.TargetPath, os);
-        if (!File.Exists(placement.TargetPath) || recorded is null)
+        if (!File.Exists(placement.TargetPath))
         {
             return PlanAction.Add;
+        }
+
+        StateEntry? recorded = state.Find(placement.TargetPath, os);
+        if (recorded is null)
+        {
+            return PlanAction.Unmanaged;
         }
 
         bool sourceChanged = ContentHash.OfFile(placement.SourcePath) != recorded.Sha256;

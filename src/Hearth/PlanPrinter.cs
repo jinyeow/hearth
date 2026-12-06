@@ -18,7 +18,7 @@ public static class PlanPrinter
             foreach (PlanEntry entry in module)
             {
                 string target = DisplayPath(entry.Placement.TargetPath, host);
-                string? note = Note(entry.Action);
+                string? note = Note(entry);
                 output.WriteLine(note is null
                     ? $"  {Label(entry.Action).PadRight(ActionWidth)}{target}"
                     : $"  {Label(entry.Action).PadRight(ActionWidth)}{target.PadRight(targetWidth)}{note}");
@@ -26,7 +26,7 @@ public static class PlanPrinter
         }
 
         output.WriteLine();
-        output.WriteLine($"Plan: {plan.Count(PlanAction.Add)} to add, {plan.Count(PlanAction.Modify)} to modify, {plan.Count(PlanAction.Delete)} to delete, 0 unmanaged, {plan.Count(PlanAction.Drift)} drift, {plan.Count(PlanAction.Conflict)} conflict, {plan.Count(PlanAction.Unchanged)} unchanged.");
+        output.WriteLine($"Plan: {plan.Count(PlanAction.Add)} to add, {plan.Count(PlanAction.Modify)} to modify, {plan.Count(PlanAction.Delete)} to delete, {plan.Count(PlanAction.Unmanaged)} unmanaged, {plan.Count(PlanAction.Drift)} drift, {plan.Count(PlanAction.Conflict)} conflict, {plan.Count(PlanAction.Unchanged)} unchanged.");
         if (plan.HasConflict)
         {
             output.WriteLine($"Apply is blocked by {plan.Count(PlanAction.Conflict)} conflict. `hearth apply --force` makes the repo win.");
@@ -40,16 +40,18 @@ public static class PlanPrinter
             PlanAction.Add => "+ add",
             PlanAction.Modify => "~ modify",
             PlanAction.Delete => "- delete",
+            PlanAction.Unmanaged => "! unmanaged",
             PlanAction.Drift => "* drift",
             PlanAction.Conflict => "x conflict",
             _ => throw new ArgumentOutOfRangeException(nameof(action), action, "No label for this plan action."),
         };
     }
 
-    private static string? Note(PlanAction action)
+    private static string? Note(PlanEntry entry)
     {
-        return action switch
+        return entry.Action switch
         {
+            PlanAction.Unmanaged => $"exists, not in State: run `hearth import {entry.Placement.Module}` or `hearth apply --force`",
             PlanAction.Delete => "removed from the repo",
             PlanAction.Drift => "edited on this machine; apply keeps it",
             PlanAction.Conflict => "changed in the repo and on this machine",
@@ -57,7 +59,7 @@ public static class PlanPrinter
         };
     }
 
-    private static string DisplayPath(string path, HostEnvironment host)
+    public static string DisplayPath(string path, HostEnvironment host)
     {
         StringComparison comparison = PathComparison.For(host.Os);
         string home = Path.TrimEndingDirectorySeparator(host.Home);
