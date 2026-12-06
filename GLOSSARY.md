@@ -1,23 +1,27 @@
 # hearth
 
-hearth is a declarative dotfiles manager. It treats a dotfiles repo as the desired state of a machine's configuration files and deploys it idempotently.
+hearth is a declarative dotfiles manager. It treats a dotfiles repo as the desired state of a machine's configuration files and applies it idempotently.
 
 ## Language
 
 **Manifest**:
-The declaration in a dotfiles repo of every **Placement** hearth deploys, with sensible defaults that each entry can override.
+The declaration in a dotfiles repo of every **Placement** hearth applies, with sensible defaults that each entry can override.
 _Avoid_: link table, config, template
 
 **Placement**:
-One source in the dotfiles repo deployed to one target path on a machine.
+One source in the dotfiles repo copied to one target path on a machine.
 _Avoid_: link, symlink, mapping
 
 **State**:
-The per-machine record of every **Placement** hearth has deployed and what it last wrote there. hearth owns exactly the targets in its **State**.
+The per-machine record of every **Placement** hearth has applied and what it last wrote there. hearth owns exactly the targets in its **State**.
 _Avoid_: lock file, cache
 
+**Apply**:
+Making each target on a machine match its **Placement**, as the **Plan** for that machine describes.
+_Avoid_: deploy, sync, install
+
 **Plan**:
-The preview of what deploying the **Manifest** would change on a machine, listed per **Placement** as add, modify, delete or no change, without changing anything.
+The preview of what an **Apply** would change on a machine, without changing anything. It lists each **Placement** as add, modify, drift, **Conflict**, **Unmanaged target** or no change, and each **State** entry that no **Placement** matches any more as a delete.
 _Avoid_: dry run, what-if, diff
 
 **Drift**:
@@ -33,7 +37,7 @@ One step in a **Profile** that adds, removes, replaces or patches **Placements**
 _Avoid_: overlay, override file
 
 **Module**:
-A named group of **Placements**, such as `neovim` or `git`, that a user deploys, plans or captures as one unit.
+A named group of **Placements**, such as `neovim` or `git`, that a user applies, plans or captures as one unit.
 _Avoid_: package, group
 
 **Capture**:
@@ -41,13 +45,13 @@ Bringing changes made at a target back into the dotfiles repo source, by merging
 _Avoid_: absorb, pull, sync back
 
 **Import**:
-Taking ownership of an existing target that is not in the **State**, so that the next deploy makes it match the repo.
+Taking ownership of an existing target that is not in the **State**, so that the next **Apply** makes it match the repo.
 _Avoid_: adopt, claim
 
 **Unmanaged target**:
-A path that a **Placement** would deploy to but that already exists and is not in the **State**.
+A path that a **Placement** would write to but that already exists and is not in the **State**.
 _Avoid_: foreign file, existing file
 
 **Conflict**:
-A **Placement** whose target has **Drift** and whose source has also changed, where the two changes do not merge cleanly.
+A target with **Drift** whose desired content has also changed, so an **Apply** would lose the change made on the machine. A changed source and a removed **Placement** both change the desired content.
 _Avoid_: collision, clash
