@@ -20,6 +20,11 @@ public static class PlacementResolver
                     target,
                     host,
                     token => new HearthException($"{manifest.Path}: {declaration.Describe()}: the token '{token}' in target '{target}' is not defined on {host.Os}."));
+                if (!Path.IsPathFullyQualified(resolved))
+                {
+                    throw new HearthException($"{manifest.Path}: {declaration.Describe()}: the target '{target}' is not an absolute path. Start it with a token such as {{home}}.");
+                }
+
                 string targetPath = Path.GetFullPath(resolved);
                 placements.AddRange(Expand(module.Name, sourcePath, targetPath));
             }

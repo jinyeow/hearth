@@ -17,6 +17,8 @@ public class ManifestValidationTests
     [InlineData("{ \"version\": 1, \"modules\": { \"git\": [ { \"source\": \"git/gitignore\" } ] } }", "modules.git[0] (source 'git/gitignore') has no 'target'.")]
     [InlineData("{ \"version\": 1, \"modules\": { \"git\": [ { \"source\": \"git/gitignore\", \"target\": 1 } ] } }", "'target' must be a path or an object")]
     [InlineData("{ \"version\": 1, \"modules\": { \"git\": [ { \"source\": \"git/gitignore\", \"target\": { \"linux\": 1 } } ] } }", "'target.linux' must be a path.")]
+    [InlineData("{ \"version\": 1, \"modules\": { \"git\": [ { \"source\": \"git/gitignore\", \"target\": \".gitignore\" } ] } }", "modules.git[0] (source 'git/gitignore'): the target '.gitignore' is not an absolute path.")]
+    [InlineData("{ \"version\": 1, \"modules\": { \"git\": [ { \"source\": \"git/gitignore\", \"target\": \"\" } ] } }", "modules.git[0] (source 'git/gitignore'): the target '' is not an absolute path.")]
     public void Plan_WithInvalidManifest_FailsNamingTheManifestAndTheProblem(string manifest, string expectedError)
     {
         using Sandbox sandbox = new();
