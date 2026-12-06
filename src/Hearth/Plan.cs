@@ -19,11 +19,15 @@ public sealed record Plan(IReadOnlyList<PlanEntry> Entries)
 
     public bool HasChanges => Entries.Any(entry => entry.Action is not (PlanAction.Unchanged or PlanAction.Drift));
 
-    public static Plan Create(IReadOnlyList<Placement> placements, State state, string repoRoot, string home, HostOs os)
+    public static Plan Create(IReadOnlyList<Placement> placements, State state, IReadOnlyCollection<string> modules, string repoRoot, string home, HostOs os)
     {
         StringComparison comparison = PathComparison.For(os);
-        List<PlanEntry> entries = placements.Select(placement => new PlanEntry(placement, Classify(placement, state, os), Removed: false, UnderLinkedFolder: false)).ToList();
-        foreach (StateEntry stale in state.Entries.Where(entry => !placements.Any(placement => string.Equals(placement.TargetPath, entry.Target, comparison))))
+        bool InScope(string module) => modules.Count == 0 || modules.Contains(module);
+        List<PlanEntry> entries = placements
+            .Where(placement => InScope(placement.Module))
+            .Select(placement => new PlanEntry(placement, Classify(placement, state, os), Removed: false, UnderLinkedFolder: false))
+            .ToList();
+        foreach (StateEntry stale in state.Entries.Where(entry => InScope(entry.Module) && !placements.Any(placement => string.Equals(placement.TargetPath, entry.Target, comparison))))
         {
             Placement placement = new(stale.Module, Path.Combine(repoRoot, stale.Source), stale.Target, stale.Target);
             entries.Add(new PlanEntry(placement, ClassifyStale(stale), Removed: true, Links.HasLinkedFolder(stale.Target, home, os)));
@@ -40,13 +44,6 @@ public sealed record Plan(IReadOnlyList<PlanEntry> Entries)
         return new Plan(Entries.Select(entry => entry.Action is PlanAction.Unmanaged or PlanAction.Conflict
             ? entry with { Action = entry.Removed ? PlanAction.Delete : PlanAction.Modify }
             : entry).ToList());
-    }
-
-    public Plan For(IReadOnlyCollection<string> modules)
-    {
-        return modules.Count == 0
-            ? this
-            : new Plan(Entries.Where(entry => modules.Contains(entry.Placement.Module)).ToList());
     }
 
     public int Count(PlanAction action)

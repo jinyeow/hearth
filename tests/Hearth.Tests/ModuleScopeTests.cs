@@ -20,6 +20,24 @@ public class ModuleScopeTests
     }
 
     [Fact]
+    public void Apply_WithModuleName_DoesNotReadTargetsOfOtherModules()
+    {
+        Assert.SkipUnless(OperatingSystem.IsLinux(), "This case uses a dangling Linux symlink as a target that cannot be read.");
+        using Sandbox sandbox = new();
+        sandbox.ApplyStandardFixture();
+        File.Delete(Path.Combine(sandbox.Repo, "nvim", "lua", "options.lua"));
+        string unreadable = Path.Combine(sandbox.Home, ".config", "nvim", "lua", "options.lua");
+        File.Delete(unreadable);
+        File.CreateSymbolicLink(unreadable, Path.Combine(sandbox.Root, "missing.lua"));
+        sandbox.WriteRepoFile("git/gitignore", "*.log\n*.tmp\n");
+
+        RunResult apply = sandbox.Run("apply", "git", "--repo", sandbox.Repo);
+
+        Assert.Equal(0, apply.ExitCode);
+        Assert.Equal("*.log\n*.tmp\n", File.ReadAllText(Path.Combine(sandbox.Home, ".gitignore")));
+    }
+
+    [Fact]
     public void Plan_WithUnknownModule_FailsAndNamesTheDeclaredModules()
     {
         using Sandbox sandbox = new();
