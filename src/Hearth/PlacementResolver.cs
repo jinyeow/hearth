@@ -5,6 +5,7 @@ public static class PlacementResolver
     public static IReadOnlyList<Placement> Resolve(Manifest manifest, HostEnvironment host)
     {
         List<Placement> placements = [];
+        Dictionary<string, PlacementDeclaration> claimed = new(StringComparer.FromComparison(PathComparison.For(host.Os)));
         foreach (ModuleDeclaration module in manifest.Modules)
         {
             foreach (PlacementDeclaration declaration in module.Placements)
@@ -26,7 +27,15 @@ public static class PlacementResolver
                 }
 
                 string targetPath = Path.GetFullPath(resolved);
-                placements.AddRange(Expand(module.Name, sourcePath, targetPath));
+                foreach (Placement placement in Expand(module.Name, sourcePath, targetPath))
+                {
+                    if (!claimed.TryAdd(placement.TargetPath, declaration))
+                    {
+                        throw new HearthException($"{manifest.Path}: {claimed[placement.TargetPath].Describe()} and {declaration.Describe()} both place {placement.TargetPath}.");
+                    }
+
+                    placements.Add(placement);
+                }
             }
         }
 

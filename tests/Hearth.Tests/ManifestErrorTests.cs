@@ -79,4 +79,31 @@ public class ManifestErrorTests
         Assert.Contains(Path.Combine(sandbox.Repo, "hearth.jsonc"), result.Error, StringComparison.Ordinal);
         Assert.Contains($"the source '{source}' is outside the repo", result.Error, StringComparison.Ordinal);
     }
+
+    [Fact]
+    public void Plan_WithTwoPlacementsForOneTarget_FailsNamingBoth()
+    {
+        using Sandbox sandbox = new();
+        sandbox.WriteStandardFixture();
+        sandbox.WriteRepoFile("other/init.lua", "-- other\n");
+        sandbox.WriteManifest("""
+            {
+              "version": 1,
+              "modules": {
+                "neovim": [
+                  { "source": "nvim", "target": "{home}/.config/nvim" },
+                  { "source": "other/init.lua", "target": "{home}/.config/nvim/init.lua" },
+                ],
+              },
+            }
+            """);
+
+        RunResult result = sandbox.Run("plan", "--repo", sandbox.Repo);
+
+        Assert.Equal(1, result.ExitCode);
+        Assert.Contains(Path.Combine(sandbox.Repo, "hearth.jsonc"), result.Error, StringComparison.Ordinal);
+        Assert.Contains("modules.neovim[0] (source 'nvim')", result.Error, StringComparison.Ordinal);
+        Assert.Contains("modules.neovim[1] (source 'other/init.lua')", result.Error, StringComparison.Ordinal);
+        Assert.Contains(Path.Combine(sandbox.Home, ".config", "nvim", "init.lua"), result.Error, StringComparison.Ordinal);
+    }
 }
