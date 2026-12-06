@@ -25,7 +25,7 @@ public sealed record Plan(IReadOnlyList<PlanEntry> Entries)
         List<PlanEntry> entries = placements.Select(placement => new PlanEntry(placement, Classify(placement, state, os), Removed: false)).ToList();
         foreach (StateEntry stale in state.Entries.Where(entry => !placements.Any(placement => string.Equals(placement.TargetPath, entry.Target, comparison))))
         {
-            Placement placement = new(stale.Module, Path.Combine(repoRoot, stale.Source), stale.Target, stale.Target);
+            Placement placement = new(stale.Module, Path.Combine(repoRoot, stale.Source), stale.Target, stale.TargetRoot);
             entries.Add(new PlanEntry(placement, ClassifyStale(stale), Removed: true));
         }
 

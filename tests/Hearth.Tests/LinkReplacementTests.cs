@@ -76,6 +76,35 @@ public class LinkReplacementTests
         AssertCopies(sandbox, repoBefore);
     }
 
+    [Fact]
+    public void Apply_AfterImportedLinkedFolderLeavesTheManifest_RemovesTheLinkAndKeepsTheRepo()
+    {
+        Assert.SkipUnless(OperatingSystem.IsLinux(), "This case uses Linux symlinks.");
+        using Sandbox sandbox = new();
+        sandbox.WriteStandardFixture();
+        string nvimTarget = Path.Combine(sandbox.Home, ".config", "nvim");
+        Directory.CreateDirectory(Path.GetDirectoryName(nvimTarget)!);
+        Directory.CreateSymbolicLink(nvimTarget, Path.Combine(sandbox.Repo, "nvim"));
+        Assert.Equal(0, sandbox.Run("import", "neovim", "--repo", sandbox.Repo).ExitCode);
+        sandbox.WriteManifest("""
+            {
+              "version": 1,
+              "modules": {
+                "git": [ { "source": "git/gitignore", "target": "{home}/.gitignore" } ],
+              },
+            }
+            """);
+        Dictionary<string, byte[]> repoBefore = sandbox.SnapshotRepo();
+
+        RunResult apply = sandbox.Run("apply", "--repo", sandbox.Repo);
+
+        Assert.Equal(0, apply.ExitCode);
+        Assert.Equal(repoBefore, sandbox.SnapshotRepo());
+        Assert.False(Directory.Exists(nvimTarget));
+        Assert.Equal(1, sandbox.ReadStateEntryCount());
+        sandbox.AssertNoLinks();
+    }
+
     private static void AssertCopies(Sandbox sandbox, Dictionary<string, byte[]> repoBefore)
     {
         Assert.Equal(repoBefore, sandbox.SnapshotRepo());

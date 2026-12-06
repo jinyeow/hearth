@@ -2,7 +2,7 @@ using System.Text.Json;
 
 namespace Hearth;
 
-public sealed record StateEntry(string Target, string Module, string Source, string Sha256);
+public sealed record StateEntry(string Target, string TargetRoot, string Module, string Source, string Sha256);
 
 public sealed record State(int Version, string Repo, IReadOnlyList<StateEntry> Entries)
 {
@@ -36,6 +36,16 @@ public sealed record State(int Version, string Repo, IReadOnlyList<StateEntry> E
         if (state is null || state.Version != SupportedVersion || state.Entries is null)
         {
             throw new HearthException($"{path}: the State file must have 'version' {SupportedVersion} and an 'entries' list.");
+        }
+
+        if (state.Entries.Any(entry => entry is null
+            || entry.Target is null
+            || entry.TargetRoot is null
+            || entry.Module is null
+            || entry.Source is null
+            || entry.Sha256 is null))
+        {
+            throw new HearthException($"{path}: each entry needs 'target', 'targetRoot', 'module', 'source' and 'sha256'.");
         }
 
         return state;
