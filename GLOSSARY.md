@@ -43,3 +43,11 @@ _Avoid_: absorb, pull, sync back
 **Import**:
 Taking ownership of an existing target that is not in the **State**, so that the next deploy makes it match the repo.
 _Avoid_: adopt, claim
+
+**Unmanaged target**:
+A path that a **Placement** would deploy to but that already exists and is not in the **State**.
+_Avoid_: foreign file, existing file
+
+**Conflict**:
+A **Placement** whose target has **Drift** and whose source has also changed, where the two changes do not merge cleanly.
+_Avoid_: collision, clash
