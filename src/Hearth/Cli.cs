@@ -11,6 +11,7 @@ public static class Cli
             CommandLine commandLine = CommandLine.Parse(args, Verbs);
             Manifest manifest = ManifestLoader.Load(RepoLocator.FindManifest(commandLine.Repo, host));
             RequireKnownModules(manifest, commandLine.Arguments);
+            using FileStream? stateLock = commandLine.Verb == "plan" ? null : StateLock.Acquire(host.StateDirectory);
             State state = State.Load(manifest.RepoRoot, host);
             if (!string.Equals(state.Repo, manifest.RepoRoot, PathComparison.For(host.Os)))
             {
@@ -69,7 +70,6 @@ public static class Cli
             return 3;
         }
 
-        TargetWriter.CreatePrivateFolder(host.StateDirectory);
         if (commandLine.Backup)
         {
             Applier.BackUp(plan.Replaced, host);
@@ -81,7 +81,6 @@ public static class Cli
 
     private static int RunImport(Plan plan, Manifest manifest, State state, HostEnvironment host)
     {
-        TargetWriter.CreatePrivateFolder(host.StateDirectory);
         IReadOnlyList<Placement> imported = Applier.Import(plan, manifest, state, host);
         foreach (Placement placement in imported)
         {

@@ -78,6 +78,8 @@ The State records what hearth last wrote to each target.
 
 On Linux, the State folder has mode `0700` and its files have mode `0600`. Each deployed target gets the mode of its source file.
 
+`apply` and `import` hold the file `hearth.lock` in the State folder while they run. A second `apply` or `import` that starts meanwhile exits 1 and changes nothing.
+
 ## Tests
 
 ```bash
