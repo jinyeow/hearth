@@ -29,6 +29,7 @@ public class StaleDeleteTests
         Assert.False(File.Exists(Path.Combine(sandbox.Home, ".config", "nvim", "lua", "options.lua")));
         Assert.Equal("-- mine\n", File.ReadAllText(userFile));
         Assert.Equal(3, sandbox.ReadStateEntryCount());
+        sandbox.AssertNoLinks();
     }
 
     [Fact]

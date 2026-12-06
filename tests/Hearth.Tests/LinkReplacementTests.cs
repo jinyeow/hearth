@@ -24,6 +24,7 @@ public class LinkReplacementTests
         Assert.Equal(0, apply.ExitCode);
         Assert.False(new DirectoryInfo(nvimTarget).Attributes.HasFlag(FileAttributes.ReparsePoint));
         AssertCopies(sandbox, repoBefore);
+        sandbox.AssertNoLinks();
     }
 
     [Fact]

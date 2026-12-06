@@ -31,6 +31,8 @@ public class UnmanagedTests
         {
             Assert.Equal(File.ReadAllBytes(source), File.ReadAllBytes(target));
         }
+
+        sandbox.AssertNoLinks();
     }
 
     [Fact]
@@ -56,5 +58,6 @@ public class UnmanagedTests
         Assert.Equal(0, apply.ExitCode);
         Assert.Equal(File.ReadAllBytes(Path.Combine(sandbox.Repo, "git", "gitignore")), File.ReadAllBytes(gitignore));
         Assert.Equal(0, plan.ExitCode);
+        sandbox.AssertNoLinks();
     }
 }

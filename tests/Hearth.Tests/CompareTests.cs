@@ -49,6 +49,7 @@ public class CompareTests
             Sandbox.LastLine(plan.Output));
         Assert.Equal(0, apply.ExitCode);
         Assert.Equal("-- edited here\n", File.ReadAllText(target));
+        sandbox.AssertNoLinks();
     }
 
     [Fact]
@@ -77,5 +78,7 @@ public class CompareTests
         {
             Assert.Equal(bytes, File.ReadAllBytes(target));
         }
+
+        sandbox.AssertNoLinks();
     }
 }
