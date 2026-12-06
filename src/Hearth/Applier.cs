@@ -7,6 +7,13 @@ public static class Applier
     public static void Apply(Plan plan, Manifest manifest, State state, HostEnvironment host)
     {
         State current = state;
+        foreach (PlanEntry entry in plan.Entries.Where(entry => entry.Action == PlanAction.Delete))
+        {
+            TargetWriter.Delete(entry.Placement.TargetPath);
+            current = current.Without(entry.Placement.TargetPath, host.Os);
+            current.Save(host);
+        }
+
         foreach (PlanEntry entry in plan.Entries.Where(entry => entry.Action is PlanAction.Add or PlanAction.Modify))
         {
             Placement placement = entry.Placement;

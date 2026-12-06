@@ -26,7 +26,7 @@ public static class Cli
 
     private static int RunPlan(Manifest manifest, HostEnvironment host)
     {
-        Plan plan = Plan.Create(PlacementResolver.Resolve(manifest, host), State.Load(manifest.RepoRoot, host), host.Os);
+        Plan plan = Plan.Create(PlacementResolver.Resolve(manifest, host), State.Load(manifest.RepoRoot, host), manifest.RepoRoot, host.Os);
         PlanPrinter.Write(plan, manifest, host);
         if (plan.HasConflict)
         {
@@ -39,7 +39,7 @@ public static class Cli
     private static int RunApply(Manifest manifest, HostEnvironment host)
     {
         State state = State.Load(manifest.RepoRoot, host);
-        Plan plan = Plan.Create(PlacementResolver.Resolve(manifest, host), state, host.Os);
+        Plan plan = Plan.Create(PlacementResolver.Resolve(manifest, host), state, manifest.RepoRoot, host.Os);
         PlanPrinter.Write(plan, manifest, host);
         if (plan.HasConflict)
         {

@@ -1,0 +1,50 @@
+using Hearth.Tests.Support;
+
+namespace Hearth.Tests;
+
+public class StaleDeleteTests
+{
+    [Fact]
+    [Trait("AC", "AC4")]
+    public void Apply_AfterSourceFileRemoved_DeletesItsTargetAndKeepsUserFiles()
+    {
+        using Sandbox sandbox = new();
+        sandbox.ApplyStandardFixture();
+        File.Delete(Path.Combine(sandbox.Repo, "nvim", "lua", "options.lua"));
+        string userFile = Path.Combine(sandbox.Home, ".config", "nvim", "lua", "mine.lua");
+        File.WriteAllText(userFile, "-- mine\n");
+
+        RunResult plan = sandbox.Run("plan", "--repo", sandbox.Repo);
+        RunResult apply = sandbox.Run("apply", "--repo", sandbox.Repo);
+
+        Assert.Equal(2, plan.ExitCode);
+        Assert.Contains(
+            "  - delete     " + Sandbox.HomePath(".config", "nvim", "lua", "options.lua") + "  removed from the repo",
+            plan.Output,
+            StringComparison.Ordinal);
+        Assert.Equal(
+            "Plan: 0 to add, 0 to modify, 1 to delete, 0 unmanaged, 0 drift, 0 conflict, 3 unchanged.",
+            Sandbox.LastLine(plan.Output));
+        Assert.Equal(0, apply.ExitCode);
+        Assert.False(File.Exists(Path.Combine(sandbox.Home, ".config", "nvim", "lua", "options.lua")));
+        Assert.Equal("-- mine\n", File.ReadAllText(userFile));
+        Assert.Equal(3, sandbox.ReadStateEntryCount());
+    }
+
+    [Fact]
+    public void Apply_AfterSourceFileRemovedAndTargetEdited_ReportsConflictAndKeepsTarget()
+    {
+        using Sandbox sandbox = new();
+        sandbox.ApplyStandardFixture();
+        File.Delete(Path.Combine(sandbox.Repo, "nvim", "lua", "options.lua"));
+        string target = Path.Combine(sandbox.Home, ".config", "nvim", "lua", "options.lua");
+        File.WriteAllText(target, "-- edited here\n");
+
+        RunResult apply = sandbox.Run("apply", "--repo", sandbox.Repo);
+
+        Assert.Equal(3, apply.ExitCode);
+        Assert.Contains("  x conflict   " + Sandbox.HomePath(".config", "nvim", "lua", "options.lua"), apply.Output, StringComparison.Ordinal);
+        Assert.Equal("-- edited here\n", File.ReadAllText(target));
+        Assert.Equal(4, sandbox.ReadStateEntryCount());
+    }
+}

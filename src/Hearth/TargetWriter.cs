@@ -18,4 +18,16 @@ public static class TargetWriter
             throw new HearthException($"could not write {path}: {exception.Message}", exception);
         }
     }
+
+    public static void Delete(string path)
+    {
+        try
+        {
+            File.Delete(path);
+        }
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+        {
+            throw new HearthException($"could not delete {path}: {exception.Message}", exception);
+        }
+    }
 }

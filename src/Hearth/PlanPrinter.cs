@@ -26,7 +26,7 @@ public static class PlanPrinter
         }
 
         output.WriteLine();
-        output.WriteLine($"Plan: {plan.Count(PlanAction.Add)} to add, {plan.Count(PlanAction.Modify)} to modify, 0 to delete, 0 unmanaged, {plan.Count(PlanAction.Drift)} drift, {plan.Count(PlanAction.Conflict)} conflict, {plan.Count(PlanAction.Unchanged)} unchanged.");
+        output.WriteLine($"Plan: {plan.Count(PlanAction.Add)} to add, {plan.Count(PlanAction.Modify)} to modify, {plan.Count(PlanAction.Delete)} to delete, 0 unmanaged, {plan.Count(PlanAction.Drift)} drift, {plan.Count(PlanAction.Conflict)} conflict, {plan.Count(PlanAction.Unchanged)} unchanged.");
         if (plan.HasConflict)
         {
             output.WriteLine($"Apply is blocked by {plan.Count(PlanAction.Conflict)} conflict. `hearth apply --force` makes the repo win.");
@@ -39,6 +39,7 @@ public static class PlanPrinter
         {
             PlanAction.Add => "+ add",
             PlanAction.Modify => "~ modify",
+            PlanAction.Delete => "- delete",
             PlanAction.Drift => "* drift",
             PlanAction.Conflict => "x conflict",
             _ => throw new ArgumentOutOfRangeException(nameof(action), action, "No label for this plan action."),
@@ -49,6 +50,7 @@ public static class PlanPrinter
     {
         return action switch
         {
+            PlanAction.Delete => "removed from the repo",
             PlanAction.Drift => "edited on this machine; apply keeps it",
             PlanAction.Conflict => "changed in the repo and on this machine",
             _ => null,

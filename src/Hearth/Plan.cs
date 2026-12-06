@@ -4,6 +4,7 @@ public enum PlanAction
 {
     Add,
     Modify,
+    Delete,
     Drift,
     Conflict,
     Unchanged,
@@ -17,14 +18,29 @@ public sealed record Plan(IReadOnlyList<PlanEntry> Entries)
 
     public bool HasChanges => Entries.Any(entry => entry.Action is not (PlanAction.Unchanged or PlanAction.Drift));
 
-    public static Plan Create(IReadOnlyList<Placement> placements, State state, HostOs os)
+    public static Plan Create(IReadOnlyList<Placement> placements, State state, string repoRoot, HostOs os)
     {
-        return new Plan(placements.Select(placement => new PlanEntry(placement, Classify(placement, state, os))).ToList());
+        StringComparison comparison = PathComparison.For(os);
+        List<PlanEntry> entries = placements.Select(placement => new PlanEntry(placement, Classify(placement, state, os))).ToList();
+        foreach (StateEntry stale in state.Entries.Where(entry => !placements.Any(placement => string.Equals(placement.TargetPath, entry.Target, comparison))))
+        {
+            Placement placement = new(stale.Module, Path.Combine(repoRoot, stale.Source), stale.Target);
+            entries.Add(new PlanEntry(placement, ClassifyStale(stale)));
+        }
+
+        return new Plan(entries);
     }
 
     public int Count(PlanAction action)
     {
         return Entries.Count(entry => entry.Action == action);
+    }
+
+    private static PlanAction ClassifyStale(StateEntry stale)
+    {
+        return File.Exists(stale.Target) && ContentHash.OfFile(stale.Target) != stale.Sha256
+            ? PlanAction.Conflict
+            : PlanAction.Delete;
     }
 
     private static PlanAction Classify(Placement placement, State state, HostOs os)

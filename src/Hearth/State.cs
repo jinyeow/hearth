@@ -49,10 +49,14 @@ public sealed record State(int Version, string Repo, IReadOnlyList<StateEntry> E
 
     public State With(StateEntry entry, HostOs os)
     {
+        State without = Without(entry.Target, os);
+        return without with { Entries = [.. without.Entries, entry] };
+    }
+
+    public State Without(string target, HostOs os)
+    {
         StringComparison comparison = PathComparison.For(os);
-        List<StateEntry> entries = Entries.Where(existing => !string.Equals(existing.Target, entry.Target, comparison)).ToList();
-        entries.Add(entry);
-        return this with { Entries = entries };
+        return this with { Entries = Entries.Where(entry => !string.Equals(entry.Target, target, comparison)).ToList() };
     }
 
     public void Save(HostEnvironment host)
