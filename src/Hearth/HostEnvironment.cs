@@ -31,7 +31,7 @@ public sealed record HostEnvironment(
         return new HostEnvironment(
             os,
             home,
-            ResolveStateDirectory(os, home, variables),
+            StateFolder.Resolve(os, home, variables, Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData)),
             Environment.CurrentDirectory,
             variables,
             ResolveKnownFolders(os),
@@ -52,17 +52,5 @@ public sealed record HostEnvironment(
             ["appdata"] = Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData),
             ["documents"] = Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments),
         };
-    }
-
-    private static string ResolveStateDirectory(HostOs os, string home, Dictionary<string, string> variables)
-    {
-        if (os == HostOs.Windows)
-        {
-            return Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "hearth");
-        }
-
-        return variables.TryGetValue("XDG_STATE_HOME", out string? stateHome) && stateHome.Length > 0
-            ? Path.Combine(stateHome, "hearth")
-            : Path.Combine(home, ".local", "state", "hearth");
     }
 }
