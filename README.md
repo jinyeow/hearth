@@ -98,3 +98,9 @@ Each acceptance criterion of a spec has tests with an `AC` trait, so one criteri
 ```bash
 dotnet test --filter "AC=AC4"
 ```
+
+`tests/Acceptance/Test-Acceptance.ps1` runs the same criteria against a published `hearth` binary. It needs PowerShell 7. Each run uses its own temporary folders through `HEARTH_HOME` and `HEARTH_STATE`, so it never touches your profile. It prints one PASS or FAIL line per check, and it exits 1 when a check fails. CI runs it on Windows and Linux.
+
+```bash
+pwsh tests/Acceptance/Test-Acceptance.ps1
+```

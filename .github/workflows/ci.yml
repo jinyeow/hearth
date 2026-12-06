@@ -24,3 +24,5 @@ jobs:
       - run: dotnet format --verify-no-changes
       - run: dotnet test --no-build
       - run: dotnet test --no-build --filter "AC=${{ matrix.os-only-ac }}" --fail-skips on
+      - run: ./tests/Acceptance/Test-Acceptance.ps1
+        shell: pwsh
