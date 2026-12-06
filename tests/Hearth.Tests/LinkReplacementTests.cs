@@ -108,6 +108,29 @@ public class LinkReplacementTests
     }
 
     [Fact]
+    public void Plan_AfterImportedLinkedFolderLeavesTheManifestAndAFileChanges_NotesTheConflictIsUnderALinkedFolder()
+    {
+        Assert.SkipUnless(OperatingSystem.IsLinux(), "This case uses Linux symlinks.");
+        using Sandbox sandbox = new();
+        sandbox.WriteStandardFixture();
+        string nvimTarget = Path.Combine(sandbox.Home, ".config", "nvim");
+        Directory.CreateDirectory(Path.GetDirectoryName(nvimTarget)!);
+        Directory.CreateSymbolicLink(nvimTarget, Path.Combine(sandbox.Repo, "nvim"));
+        Assert.Equal(0, sandbox.Run("import", "neovim", "--repo", sandbox.Repo).ExitCode);
+        sandbox.WriteManifest("""{ "version": 1, "modules": {} }""");
+        File.AppendAllText(Path.Combine(sandbox.Repo, "nvim", "init.lua"), "vim.o.wrap = false\n");
+
+        RunResult plan = sandbox.Run("plan", "--repo", sandbox.Repo);
+
+        Assert.Equal(3, plan.ExitCode);
+        Assert.Contains("  x conflict   " + Sandbox.HomePath(".config", "nvim", "init.lua"), plan.Output, StringComparison.Ordinal);
+        Assert.Contains(
+            "changed in the repo and on this machine; under a linked folder, so `hearth apply --force` only drops it from State",
+            plan.Output,
+            StringComparison.Ordinal);
+    }
+
+    [Fact]
     public void Apply_AfterFilePlacementUnderLinkedFolderLeavesTheManifest_KeepsTheRepoFile()
     {
         Assert.SkipUnless(OperatingSystem.IsLinux(), "This case uses Linux symlinks.");

@@ -56,7 +56,9 @@ public static class PlanPrinter
                 ? "removed from the repo; under a linked folder, so apply only drops it from State"
                 : "removed from the repo",
             PlanAction.Drift => "edited on this machine; apply keeps it",
-            PlanAction.Conflict => "changed in the repo and on this machine",
+            PlanAction.Conflict => entry.UnderLinkedFolder
+                ? "changed in the repo and on this machine; under a linked folder, so `hearth apply --force` only drops it from State"
+                : "changed in the repo and on this machine",
             _ => null,
         };
     }
