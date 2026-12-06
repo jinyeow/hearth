@@ -52,6 +52,14 @@ jobs:
       - run: dotnet publish src/Hearth -c Release -r ${{ matrix.rid }} --self-contained -p:PublishSingleFile=true -p:Version="$VERSION" -o bin/publish
       - run: ./tests/Acceptance/Test-Acceptance.ps1 -Hearth bin/publish/${{ runner.os == 'Windows' && 'hearth.exe' || 'hearth' }}
         shell: pwsh
+      - name: Check the published version
+        run: |
+          actual="$(./bin/publish/${{ runner.os == 'Windows' && 'hearth.exe' || 'hearth' }} --version | tr -d '\r')"
+          echo "$actual"
+          if [ "$actual" != "hearth $VERSION" ]; then
+            echo "::error::Expected 'hearth $VERSION', got '$actual'."
+            exit 1
+          fi
       - if: runner.os == 'Windows'
         run: Compress-Archive -Path bin/publish/hearth.exe -DestinationPath "hearth-$env:VERSION-win-x64.zip"
         shell: pwsh
