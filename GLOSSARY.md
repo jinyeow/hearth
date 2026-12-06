@@ -31,3 +31,15 @@ _Avoid_: environment, machine config
 **Layer**:
 One step in a **Profile** that adds, removes, replaces or patches **Placements** declared by the layers before it.
 _Avoid_: overlay, override file
+
+**Module**:
+A named group of **Placements**, such as `neovim` or `git`, that a user deploys, plans or captures as one unit.
+_Avoid_: package, group
+
+**Capture**:
+Bringing changes made at a target back into the dotfiles repo source, by merging the target into the source.
+_Avoid_: absorb, pull, sync back
+
+**Import**:
+Taking ownership of an existing target that is not in the **State**, so that the next deploy makes it match the repo.
+_Avoid_: adopt, claim
