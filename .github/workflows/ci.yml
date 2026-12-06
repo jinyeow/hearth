@@ -9,7 +9,11 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [windows-latest, ubuntu-latest]
+        include:
+          - os: windows-latest
+            os-only-ac: AC10
+          - os: ubuntu-latest
+            os-only-ac: AC11
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v7
@@ -19,3 +23,4 @@ jobs:
       - run: dotnet build -warnaserror
       - run: dotnet format --verify-no-changes
       - run: dotnet test --no-build
+      - run: dotnet test --no-build --filter "AC=${{ matrix.os-only-ac }}" --fail-skips on
