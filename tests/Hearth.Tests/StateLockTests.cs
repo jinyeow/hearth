@@ -41,4 +41,27 @@ public class StateLockTests
         Assert.Equal(0, apply.ExitCode);
         Assert.Equal(UnixFileMode.UserRead | UnixFileMode.UserWrite, File.GetUnixFileMode(lockPath));
     }
+
+    [Fact]
+    [UnsupportedOSPlatform("windows")]
+    public void Apply_WhenTheLockIsALink_FailsAndLeavesTheLinkTargetAlone()
+    {
+        Assert.SkipUnless(OperatingSystem.IsLinux(), "This case uses Linux symlinks.");
+        using Sandbox sandbox = new();
+        sandbox.WriteStandardFixture();
+        Directory.CreateDirectory(sandbox.State);
+        string tool = Path.Combine(sandbox.Root, "tool");
+        UnixFileMode executable = UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.UserExecute | UnixFileMode.GroupRead | UnixFileMode.GroupExecute | UnixFileMode.OtherRead | UnixFileMode.OtherExecute;
+        File.WriteAllText(tool, "#!/bin/sh\n");
+        File.SetUnixFileMode(tool, executable);
+        string lockPath = Path.Combine(sandbox.State, "hearth.lock");
+        File.CreateSymbolicLink(lockPath, tool);
+
+        RunResult apply = sandbox.Run("apply", "--repo", sandbox.Repo);
+
+        Assert.Equal(1, apply.ExitCode);
+        Assert.Contains($"{lockPath} is a link", apply.Error, StringComparison.Ordinal);
+        Assert.Equal(executable, File.GetUnixFileMode(tool));
+        Assert.Empty(Directory.EnumerateFileSystemEntries(sandbox.Home));
+    }
 }

@@ -8,6 +8,11 @@ public static class StateLock
     {
         TargetWriter.CreatePrivateFolder(stateDirectory);
         string path = Path.Combine(stateDirectory, FileName);
+        if (new FileInfo(path).LinkTarget is not null)
+        {
+            throw new HearthException($"{path} is a link. Remove it and run hearth again.");
+        }
+
         FileStream stream;
         try
         {
