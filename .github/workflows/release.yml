@@ -62,3 +62,95 @@ jobs:
           name: hearth-${{ matrix.rid }}
           path: hearth-${{ env.VERSION }}-${{ matrix.rid }}.*
           if-no-files-found: error
+
+  release:
+    needs: [tag, build]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      id-token: write
+      attestations: write
+      artifact-metadata: write
+    env:
+      VERSION: ${{ needs.tag.outputs.version }}
+      TAG: ${{ github.ref_name }}
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+    steps:
+      - name: Stop if the release exists
+        run: |
+          if gh api "repos/$GH_REPO/releases/tags/$TAG" --silent 2>/dev/null; then
+            echo "::error::The release $TAG already exists. A published release is never replaced."
+            exit 1
+          fi
+      - uses: actions/download-artifact@v8
+        with:
+          pattern: hearth-*
+          merge-multiple: true
+          path: dist
+      - working-directory: dist
+        run: |
+          sha256sum hearth-* > SHA256SUMS
+          cat SHA256SUMS
+      - uses: actions/attest@v4
+        with:
+          subject-path: |
+            dist/hearth-${{ env.VERSION }}-win-x64.zip
+            dist/hearth-${{ env.VERSION }}-linux-x64.tar.gz
+      - name: Publish the release
+        run: |
+          prerelease=()
+          if [[ "$VERSION" == 0.* || "$VERSION" == *-* ]]; then
+            prerelease=(--prerelease)
+          fi
+          gh release create "$TAG" dist/hearth-* dist/SHA256SUMS --verify-tag --generate-notes "${prerelease[@]}"
+
+  smoke:
+    needs: [tag, release]
+    runs-on: ubuntu-latest
+    container: ubuntu:24.04
+    permissions:
+      contents: read
+      attestations: read
+    env:
+      VERSION: ${{ needs.tag.outputs.version }}
+      TAG: ${{ github.ref_name }}
+    steps:
+      - name: Install curl, ICU and the GitHub CLI
+        run: |
+          apt-get update
+          apt-get install -y --no-install-recommends ca-certificates curl libicu74
+          mkdir -p -m 755 /etc/apt/keyrings
+          curl -fsSL https://cli.github.com/packages/githubcli-archive-keyring.gpg -o /etc/apt/keyrings/githubcli-archive-keyring.gpg
+          chmod go+r /etc/apt/keyrings/githubcli-archive-keyring.gpg
+          echo "deb [arch=$(dpkg --print-architecture) signed-by=/etc/apt/keyrings/githubcli-archive-keyring.gpg] https://cli.github.com/packages stable main" > /etc/apt/sources.list.d/github-cli.list
+          apt-get update
+          apt-get install -y --no-install-recommends gh
+      - name: Download the release without signing in
+        run: |
+          for asset in "hearth-$VERSION-win-x64.zip" "hearth-$VERSION-linux-x64.tar.gz" SHA256SUMS; do
+            curl -fsSLO "https://github.com/$GITHUB_REPOSITORY/releases/download/$TAG/$asset"
+          done
+          sha256sum -c SHA256SUMS
+      - name: Verify the attestations
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh attestation verify "hearth-$VERSION-win-x64.zip" --repo "$GITHUB_REPOSITORY"
+          gh attestation verify "hearth-$VERSION-linux-x64.tar.gz" --repo "$GITHUB_REPOSITORY"
+      - name: Run hearth with no .NET installed
+        run: |
+          if command -v dotnet; then
+            echo "::error::dotnet is on the PATH of the smoke container."
+            exit 1
+          fi
+          echo "dotnet: not found"
+          tar -xzf "hearth-$VERSION-linux-x64.tar.gz"
+          ls -l hearth
+          test -x hearth
+          actual="$(./hearth --version)"
+          echo "$actual"
+          if [ "$actual" != "hearth $VERSION" ]; then
+            echo "::error::Expected 'hearth $VERSION', got '$actual'."
+            exit 1
+          fi
