@@ -159,6 +159,34 @@ public class LinkReplacementTests
     }
 
     [Fact]
+    public void Apply_WhenTheTargetRootIsTheHomeFolderUnderALinkedFolder_WritesWithoutAnError()
+    {
+        Assert.SkipUnless(OperatingSystem.IsLinux(), "This case uses Linux symlinks.");
+        using Sandbox sandbox = new();
+        sandbox.WriteStandardFixture();
+        string realParent = Path.Combine(sandbox.Root, "real-parent");
+        Directory.CreateDirectory(Path.Combine(realParent, "home"));
+        string linkedParent = Path.Combine(sandbox.Root, "linked-parent");
+        Directory.CreateSymbolicLink(linkedParent, realParent);
+        sandbox.SetEnvironmentVariable("HEARTH_HOME", Path.Combine(linkedParent, "home"));
+        sandbox.WriteManifest("""
+            {
+              "version": 1,
+              "modules": {
+                "neovim": [ { "source": "nvim", "target": "{home}" } ],
+              },
+            }
+            """);
+
+        RunResult apply = sandbox.Run("apply", "--repo", sandbox.Repo);
+
+        Assert.Equal(string.Empty, apply.Error);
+        Assert.Equal(0, apply.ExitCode);
+        Assert.Equal(realParent, new DirectoryInfo(linkedParent).LinkTarget);
+        Assert.Equal(File.ReadAllBytes(Path.Combine(sandbox.Repo, "nvim", "init.lua")), File.ReadAllBytes(Path.Combine(realParent, "home", "init.lua")));
+    }
+
+    [Fact]
     public void Apply_AfterLinkedFolderLeavesTheManifest_DropsItFromStateAndTouchesNothing()
     {
         Assert.SkipUnless(OperatingSystem.IsLinux(), "This case uses Linux symlinks.");

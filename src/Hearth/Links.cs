@@ -72,6 +72,11 @@ public static class Links
     private static IEnumerable<string> LinkedFoldersAbove(string path, string home, HostOs os)
     {
         StringComparison comparison = PathComparison.For(os);
+        if (string.Equals(Path.TrimEndingDirectorySeparator(path), Path.TrimEndingDirectorySeparator(home), comparison))
+        {
+            yield break;
+        }
+
         string bound = IsUnder(path, home, os) ? Path.TrimEndingDirectorySeparator(home) : Path.GetPathRoot(path)!;
         for (DirectoryInfo? folder = Directory.GetParent(path);
             folder is not null && !string.Equals(Path.TrimEndingDirectorySeparator(folder.FullName), Path.TrimEndingDirectorySeparator(bound), comparison);
