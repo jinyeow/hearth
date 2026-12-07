@@ -20,7 +20,7 @@ public static class WriteIntent
         }
 
         StateEntry entry = Read(path);
-        return File.Exists(entry.Target) && ContentHash.OfFile(entry.Target) == entry.Sha256
+        return Links.IsReadableFile(entry.Target) && ContentHash.OfFile(entry.Target) == entry.Sha256
             ? state.With(entry, host.Os)
             : state;
     }
