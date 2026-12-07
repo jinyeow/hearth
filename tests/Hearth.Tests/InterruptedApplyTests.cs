@@ -49,6 +49,30 @@ public class InterruptedApplyTests
         Assert.Equal(0, sandbox.ReadStateEntryCount());
     }
 
+    [Fact]
+    public void Apply_AfterATargetWriteFailedAndTheTargetIsADanglingLink_ReplacesTheLinkWithACopy()
+    {
+        Assert.SkipUnless(OperatingSystem.IsLinux(), "This case uses a dangling Linux symlink.");
+        using Sandbox sandbox = new();
+        sandbox.WriteRepoFile("git/gitignore", "*.log\n");
+        sandbox.WriteManifest("""
+            { "version": 1, "modules": { "git": [ { "source": "git/gitignore", "target": "{home}/.gitignore" } ] } }
+            """);
+        string target = Path.Combine(sandbox.Home, ".gitignore");
+        Directory.CreateDirectory(target);
+        Assert.Equal(1, sandbox.Run("apply", "--repo", sandbox.Repo).ExitCode);
+        Directory.Delete(target);
+        File.CreateSymbolicLink(target, Path.Combine(sandbox.Root, "missing"));
+
+        RunResult apply = sandbox.Run("apply", "--repo", sandbox.Repo);
+
+        Assert.Equal(string.Empty, apply.Error);
+        Assert.Equal(0, apply.ExitCode);
+        Assert.Null(new FileInfo(target).LinkTarget);
+        Assert.Equal("*.log\n", File.ReadAllText(target));
+        Assert.Equal(1, sandbox.ReadStateEntryCount());
+    }
+
     [Theory]
     [InlineData("{ not json", "invalid pending write: ")]
     [InlineData("""{ "target": "/x", "module": "git", "source": "git/gitignore" }""", "a pending write needs 'target', 'module', 'source' and 'sha256'.")]
