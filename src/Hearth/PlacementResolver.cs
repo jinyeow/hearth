@@ -6,6 +6,7 @@ public static class PlacementResolver
     {
         List<Placement> placements = [];
         Dictionary<string, PlacementDeclaration> claimed = new(StringComparer.FromComparison(PathComparison.For(host.Os)));
+        string realRepoRoot = Links.RealPath(manifest.RepoRoot);
         foreach (ModuleDeclaration module in manifest.Modules)
         {
             foreach (PlacementDeclaration declaration in module.Placements)
@@ -29,6 +30,12 @@ public static class PlacementResolver
                 string targetPath = Path.GetFullPath(resolved);
                 foreach (Placement placement in Expand(module.Name, sourcePath, targetPath))
                 {
+                    string realSource = Links.RealPath(placement.SourcePath);
+                    if (!PathComparison.IsWithin(realSource, realRepoRoot, host.Os))
+                    {
+                        throw new HearthException($"{manifest.Path}: {declaration.Describe()}: the source {placement.SourcePath} resolves through a link to {realSource}, which is outside the repo.");
+                    }
+
                     if (!claimed.TryAdd(placement.TargetPath, declaration))
                     {
                         throw new HearthException($"{manifest.Path}: {claimed[placement.TargetPath].Describe()} and {declaration.Describe()} both place {placement.TargetPath}.");

@@ -4,6 +4,8 @@ namespace Hearth;
 
 public static class Links
 {
+    private const int MaxLinkDepth = 40;
+
     public static string? Topmost(Placement placement, string home, HostOs os)
     {
         string? above = LinkedFoldersAbove(placement.TargetRoot, home, os).LastOrDefault();
@@ -95,6 +97,42 @@ public static class Links
         {
             return false;
         }
+    }
+
+    public static string RealPath(string path)
+    {
+        return RealPath(Path.GetFullPath(path), 0);
+    }
+
+    private static string RealPath(string path, int depth)
+    {
+        string root = Path.GetPathRoot(path)!;
+        string current = root;
+        foreach (string segment in path[root.Length..].Split(Path.DirectorySeparatorChar, StringSplitOptions.RemoveEmptyEntries))
+        {
+            current = Path.Combine(current, segment);
+            FileSystemInfo? target;
+            try
+            {
+                target = (Directory.Exists(current) ? new DirectoryInfo(current) : new FileInfo(current) as FileSystemInfo).ResolveLinkTarget(returnFinalTarget: true);
+            }
+            catch (IOException exception)
+            {
+                throw new HearthException($"could not resolve the link {current}: {exception.Message}", exception);
+            }
+
+            if (target is not null)
+            {
+                if (depth == MaxLinkDepth)
+                {
+                    throw new HearthException($"could not resolve {path}: more than {MaxLinkDepth} links lead to it.");
+                }
+
+                current = RealPath(target.FullName, depth + 1);
+            }
+        }
+
+        return current;
     }
 
     private static IEnumerable<string> LinkedFoldersAbove(string path, string home, HostOs os)
