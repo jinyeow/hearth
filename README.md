@@ -120,7 +120,7 @@ Put a `hearth.jsonc` at the root of the dotfiles repo. Comments and trailing com
 }
 ```
 
-- A source is a path relative to the repo root, to a file or a folder.
+- A source is a path relative to the repo root, to a file or a folder. hearth follows links, so a source, or a file under a folder source, that a link leads outside the repo is a Manifest error.
 - A target is one path for both operating systems, or an object with `windows` and `linux` paths. A Placement with no path for the current OS is skipped.
 - After token replacement, a target must be an absolute path.
 

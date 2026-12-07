@@ -4,7 +4,7 @@ namespace Hearth;
 
 public static class Links
 {
-    private const int MaxLinkDepth = 40;
+    private const int MaxLinks = 40;
 
     public static string? Topmost(Placement placement, string home, HostOs os)
     {
@@ -101,34 +101,29 @@ public static class Links
 
     public static string RealPath(string path)
     {
-        return RealPath(Path.GetFullPath(path), 0);
+        int links = 0;
+        return RealPath(Path.GetFullPath(path), path, ref links);
     }
 
-    private static string RealPath(string path, int depth)
+    private static string RealPath(string path, string start, ref int links)
     {
         string root = Path.GetPathRoot(path)!;
         string current = root;
         foreach (string segment in path[root.Length..].Split(Path.DirectorySeparatorChar, StringSplitOptions.RemoveEmptyEntries))
         {
-            current = Path.Combine(current, segment);
-            FileSystemInfo? target;
-            try
-            {
-                target = (Directory.Exists(current) ? new DirectoryInfo(current) : new FileInfo(current) as FileSystemInfo).ResolveLinkTarget(returnFinalTarget: true);
-            }
-            catch (IOException exception)
-            {
-                throw new HearthException($"could not resolve the link {current}: {exception.Message}", exception);
-            }
-
+            string parent = current;
+            current = Path.Combine(parent, segment);
+            FileSystemInfo info = Directory.Exists(current) ? new DirectoryInfo(current) : new FileInfo(current);
+            string? target = info.LinkTarget;
             if (target is not null)
             {
-                if (depth == MaxLinkDepth)
+                links++;
+                if (links > MaxLinks)
                 {
-                    throw new HearthException($"could not resolve {path}: more than {MaxLinkDepth} links lead to it.");
+                    throw new HearthException($"could not resolve {start}: it leads through more than {MaxLinks} links.");
                 }
 
-                current = RealPath(target.FullName, depth + 1);
+                current = RealPath(Path.GetFullPath(Path.Combine(parent, target)), start, ref links);
             }
         }
 

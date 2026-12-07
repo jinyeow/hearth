@@ -108,6 +108,111 @@ public class SourceLinkTests
         }
     }
 
+    [Theory]
+    [MemberData(nameof(Verbs))]
+    public void Verb_WithLinkChainThroughAFolderLinkedOutsideTheRepo_FailsAndWritesNothing(string verb)
+    {
+        using Sandbox sandbox = new();
+        string secret = WriteOutsideFile(sandbox, "out/x");
+        string outsideFolder = Path.Combine(sandbox.Root, "out", "d");
+        Directory.CreateDirectory(outsideFolder);
+        File.CreateSymbolicLink(Path.Combine(outsideFolder, "l2"), Path.Combine("..", "x"));
+        sandbox.WriteRepoFile("cfg/x", "decoy\n");
+        Directory.CreateSymbolicLink(Path.Combine(sandbox.Repo, "cfg", "sub"), outsideFolder);
+        File.CreateSymbolicLink(Path.Combine(sandbox.Repo, "cfg", "key"), Path.Combine("sub", "l2"));
+        sandbox.WriteManifest("""
+            { "version": 1, "modules": { "keys": [ { "source": "cfg/key", "target": "{home}/.key" } ] } }
+            """);
+
+        RunResult result = sandbox.Run(verb, "--repo", sandbox.Repo);
+
+        AssertRejected(sandbox, result, Path.Combine(sandbox.Repo, "cfg", "key"));
+        Assert.Contains($"resolves through a link to {secret},", result.Error, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void Plan_WithRelativeSourceLinkOutsideTheRepo_FailsAndWritesNothing()
+    {
+        using Sandbox sandbox = new();
+        string secret = WriteOutsideFile(sandbox, "secret/key");
+        string folder = Path.Combine(sandbox.Repo, "cfg");
+        Directory.CreateDirectory(folder);
+        File.CreateSymbolicLink(Path.Combine(folder, "key"), Path.GetRelativePath(folder, secret));
+        sandbox.WriteManifest("""
+            { "version": 1, "modules": { "keys": [ { "source": "cfg/key", "target": "{home}/.key" } ] } }
+            """);
+
+        RunResult result = sandbox.Run("plan", "--repo", sandbox.Repo);
+
+        AssertRejected(sandbox, result, Path.Combine(folder, "key"));
+    }
+
+    [Fact]
+    public void Apply_WithRelativeSourceLinkInsideTheRepo_CopiesTheLinkedFile()
+    {
+        using Sandbox sandbox = new();
+        sandbox.WriteRepoFile("git/gitignore", "*.log\n");
+        File.CreateSymbolicLink(Path.Combine(sandbox.Repo, "git", "alias"), "gitignore");
+        sandbox.WriteManifest("""
+            { "version": 1, "modules": { "git": [ { "source": "git/alias", "target": "{home}/.gitignore" } ] } }
+            """);
+
+        RunResult result = sandbox.Run("apply", "--repo", sandbox.Repo);
+
+        Assert.Equal(0, result.ExitCode);
+        Assert.Equal("*.log\n", File.ReadAllText(Path.Combine(sandbox.Home, ".gitignore")));
+    }
+
+    [Fact]
+    public void Apply_WithSubfolderOfAFolderSourceLinkedInsideTheRepo_CopiesItsFiles()
+    {
+        using Sandbox sandbox = new();
+        sandbox.WriteRepoFile("nvim/init.lua", "-- init\n");
+        sandbox.WriteRepoFile("shared/keymaps.lua", "-- keymaps\n");
+        Directory.CreateSymbolicLink(Path.Combine(sandbox.Repo, "nvim", "ext"), Path.Combine("..", "shared"));
+        sandbox.WriteManifest("""
+            { "version": 1, "modules": { "neovim": [ { "source": "nvim", "target": "{home}/.config/nvim" } ] } }
+            """);
+
+        RunResult result = sandbox.Run("apply", "--repo", sandbox.Repo);
+
+        Assert.Equal(0, result.ExitCode);
+        Assert.Equal("-- keymaps\n", File.ReadAllText(Path.Combine(sandbox.Home, ".config", "nvim", "ext", "keymaps.lua")));
+    }
+
+    [Fact]
+    public void Plan_WithLinkCycleInAFolderSource_FailsNamingTheLink()
+    {
+        using Sandbox sandbox = new();
+        sandbox.WriteRepoFile("nvim/init.lua", "-- init\n");
+        File.CreateSymbolicLink(Path.Combine(sandbox.Repo, "nvim", "a"), "b");
+        File.CreateSymbolicLink(Path.Combine(sandbox.Repo, "nvim", "b"), "a");
+        sandbox.WriteManifest("""
+            { "version": 1, "modules": { "neovim": [ { "source": "nvim", "target": "{home}/.config/nvim" } ] } }
+            """);
+
+        RunResult result = sandbox.Run("plan", "--repo", sandbox.Repo);
+
+        Assert.Equal(1, result.ExitCode);
+        Assert.Contains($"could not resolve {Path.Combine(sandbox.Repo, "nvim", "a")}: it leads through more than 40 links.", result.Error, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void Plan_WithDanglingLinkInsideTheRepoInAFolderSource_ListsIt()
+    {
+        using Sandbox sandbox = new();
+        sandbox.WriteRepoFile("nvim/init.lua", "-- init\n");
+        File.CreateSymbolicLink(Path.Combine(sandbox.Repo, "nvim", "dead"), "missing");
+        sandbox.WriteManifest("""
+            { "version": 1, "modules": { "neovim": [ { "source": "nvim", "target": "{home}/.config/nvim" } ] } }
+            """);
+
+        RunResult result = sandbox.Run("plan", "--repo", sandbox.Repo);
+
+        Assert.Equal(2, result.ExitCode);
+        Assert.Contains("dead", result.Output, StringComparison.Ordinal);
+    }
+
     private static string WriteOutsideFile(Sandbox sandbox, string relativePath)
     {
         string path = Path.Combine(sandbox.Root, relativePath);
