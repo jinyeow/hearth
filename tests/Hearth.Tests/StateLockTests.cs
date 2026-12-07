@@ -46,7 +46,6 @@ public class StateLockTests
     [UnsupportedOSPlatform("windows")]
     public void Apply_WhenTheLockIsALink_FailsAndLeavesTheLinkTargetAlone()
     {
-        Assert.SkipUnless(OperatingSystem.IsLinux(), "This case uses Linux symlinks.");
         using Sandbox sandbox = new();
         sandbox.WriteStandardFixture();
         Directory.CreateDirectory(sandbox.State);

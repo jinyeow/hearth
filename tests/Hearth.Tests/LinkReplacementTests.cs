@@ -66,7 +66,6 @@ public class LinkReplacementTests
     [Trait("AC", "AC11")]
     public void ImportThenApply_OverLinuxSymlinks_ReplacesThemWithCopies()
     {
-        Assert.SkipUnless(OperatingSystem.IsLinux(), "This case covers Linux symlinks.");
         using Sandbox sandbox = new();
         sandbox.WriteStandardFixture();
         string nvimTarget = Path.Combine(sandbox.Home, ".config", "nvim");
@@ -89,7 +88,6 @@ public class LinkReplacementTests
     [Fact]
     public void ImportThenApply_OverLinksBelowTheTargetFolder_ReplacesThemWithCopies()
     {
-        Assert.SkipUnless(OperatingSystem.IsLinux(), "This case uses Linux symlinks.");
         using Sandbox sandbox = new();
         sandbox.WriteStandardFixture();
         string nvimTarget = Path.Combine(sandbox.Home, ".config", "nvim");
@@ -114,7 +112,6 @@ public class LinkReplacementTests
     [Fact]
     public void Apply_WhenTargetFolderLinksOutsideTheRepo_ReplacesEveryTargetUnderItWithACopy()
     {
-        Assert.SkipUnless(OperatingSystem.IsLinux(), "This case uses Linux symlinks.");
         using Sandbox sandbox = new();
         sandbox.WriteStandardFixture();
         string otherFolder = Path.Combine(sandbox.Root, "other", "nvim");
@@ -136,7 +133,6 @@ public class LinkReplacementTests
     [Fact]
     public void Apply_WhenAFolderAboveAFilePlacementIsALink_ReplacesTheLinkWithACopy()
     {
-        Assert.SkipUnless(OperatingSystem.IsLinux(), "This case uses Linux symlinks.");
         using Sandbox sandbox = new();
         sandbox.WriteStandardFixture();
         string nvimTarget = Path.Combine(sandbox.Home, ".config", "nvim");
@@ -171,7 +167,6 @@ public class LinkReplacementTests
     [InlineData("apply", "--force")]
     public void Run_WhenAFolderAboveTheTargetRootOutsideHomeIsALink_StopsAndNamesTheLink(params string[] command)
     {
-        Assert.SkipUnless(OperatingSystem.IsLinux(), "This case uses Linux symlinks.");
         using Sandbox sandbox = new();
         sandbox.WriteStandardFixture();
         string linkedFolder = Path.Combine(sandbox.Root, "outside", "nvim");
@@ -199,7 +194,6 @@ public class LinkReplacementTests
     [Fact]
     public void Apply_WhenTwoNestedLinkedFoldersSitAboveTheTargetRoot_ReplacesTheOuterLink()
     {
-        Assert.SkipUnless(OperatingSystem.IsLinux(), "This case uses Linux symlinks.");
         using Sandbox sandbox = new();
         sandbox.WriteStandardFixture();
         string realConfig = Path.Combine(sandbox.Root, "real-config");
@@ -235,7 +229,6 @@ public class LinkReplacementTests
     [Fact]
     public void Apply_WhenAFolderAboveADirectoryPlacementInsideHomeIsALink_ReplacesTheLinkWithCopies()
     {
-        Assert.SkipUnless(OperatingSystem.IsLinux(), "This case uses Linux symlinks.");
         using Sandbox sandbox = new();
         sandbox.WriteStandardFixture();
         string realConfig = Path.Combine(sandbox.Root, "real-config");
@@ -260,7 +253,6 @@ public class LinkReplacementTests
     [Fact]
     public void Apply_WhenTheTargetRootIsTheHomeFolderUnderALinkedFolder_WritesWithoutAnError()
     {
-        Assert.SkipUnless(OperatingSystem.IsLinux(), "This case uses Linux symlinks.");
         using Sandbox sandbox = new();
         sandbox.WriteStandardFixture();
         string realParent = Path.Combine(sandbox.Root, "real-parent");
@@ -288,7 +280,6 @@ public class LinkReplacementTests
     [Fact]
     public void Apply_WhenATargetOutsideHomeEndsWithASeparatorAndIsALink_ReplacesTheLinkWithCopies()
     {
-        Assert.SkipUnless(OperatingSystem.IsLinux(), "This case uses Linux symlinks.");
         using Sandbox sandbox = new();
         sandbox.WriteStandardFixture();
         string linkedFolder = Path.Combine(sandbox.Root, "outside", "nvim");
@@ -316,7 +307,6 @@ public class LinkReplacementTests
     [Fact]
     public void Apply_AfterLinkedFolderLeavesTheManifest_DropsItFromStateAndTouchesNothing()
     {
-        Assert.SkipUnless(OperatingSystem.IsLinux(), "This case uses Linux symlinks.");
         using Sandbox sandbox = new();
         sandbox.ApplyStandardFixture();
         string nvimTarget = Path.Combine(sandbox.Home, ".config", "nvim");
@@ -346,7 +336,6 @@ public class LinkReplacementTests
     [Fact]
     public void Plan_AfterLinkedFolderLeavesTheManifestAndAFileChanges_NotesTheConflictIsUnderALinkedFolder()
     {
-        Assert.SkipUnless(OperatingSystem.IsLinux(), "This case uses Linux symlinks.");
         using Sandbox sandbox = new();
         sandbox.ApplyStandardFixture();
         string nvimTarget = Path.Combine(sandbox.Home, ".config", "nvim");
@@ -368,7 +357,6 @@ public class LinkReplacementTests
     [Fact]
     public void Apply_AfterFilePlacementUnderLinkedFolderLeavesTheManifest_KeepsTheRepoFile()
     {
-        Assert.SkipUnless(OperatingSystem.IsLinux(), "This case uses Linux symlinks.");
         using Sandbox sandbox = new();
         sandbox.WriteStandardFixture();
         string nvimTarget = Path.Combine(sandbox.Home, ".config", "nvim");
@@ -399,7 +387,6 @@ public class LinkReplacementTests
     [Fact]
     public void Apply_WhenTheHomeFolderIsALink_StillDeletesAStaleTarget()
     {
-        Assert.SkipUnless(OperatingSystem.IsLinux(), "This case uses Linux symlinks.");
         using Sandbox sandbox = new();
         string realHome = Path.Combine(sandbox.Root, "real-home");
         Directory.CreateDirectory(realHome);
@@ -418,7 +405,6 @@ public class LinkReplacementTests
     [Fact]
     public void Apply_AfterPlacementOutsideHomeUnderLinkedFolderLeavesTheManifest_KeepsTheRepoFile()
     {
-        Assert.SkipUnless(OperatingSystem.IsLinux(), "This case uses Linux symlinks.");
         using Sandbox sandbox = new();
         sandbox.WriteStandardFixture();
         string linkedFolder = Path.Combine(sandbox.Root, "outside", "nvim");

@@ -22,7 +22,6 @@ public class ModuleScopeTests
     [Fact]
     public void Apply_WithModuleName_DoesNotReadTargetsOfOtherModules()
     {
-        Assert.SkipUnless(OperatingSystem.IsLinux(), "This case uses a dangling Linux symlink as a target that cannot be read.");
         using Sandbox sandbox = new();
         sandbox.ApplyStandardFixture();
         File.Delete(Path.Combine(sandbox.Repo, "nvim", "lua", "options.lua"));
