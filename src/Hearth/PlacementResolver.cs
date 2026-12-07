@@ -52,6 +52,6 @@ public static class PlacementResolver
         return Directory.EnumerateFiles(sourcePath, "*", SearchOption.AllDirectories)
             .Select(file => Path.GetRelativePath(sourcePath, file))
             .Order(StringComparer.Ordinal)
-            .Select(relative => new Placement(module, Path.Combine(sourcePath, relative), Path.Combine(targetPath, relative), targetPath));
+            .Select(relative => new Placement(module, Path.Combine(sourcePath, relative), Path.Combine(targetPath, relative), Path.TrimEndingDirectorySeparator(targetPath)));
     }
 }

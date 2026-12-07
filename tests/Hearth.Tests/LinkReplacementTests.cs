@@ -187,6 +187,34 @@ public class LinkReplacementTests
     }
 
     [Fact]
+    public void Apply_WhenATargetOutsideHomeEndsWithASeparatorAndIsALink_ReplacesTheLinkWithCopies()
+    {
+        Assert.SkipUnless(OperatingSystem.IsLinux(), "This case uses Linux symlinks.");
+        using Sandbox sandbox = new();
+        sandbox.WriteStandardFixture();
+        string linkedFolder = Path.Combine(sandbox.Root, "outside", "nvim");
+        Directory.CreateDirectory(Path.GetDirectoryName(linkedFolder)!);
+        Directory.CreateSymbolicLink(linkedFolder, Path.Combine(sandbox.Repo, "nvim"));
+        sandbox.WriteManifest($$"""
+            {
+              "version": 1,
+              "modules": {
+                "neovim": [ { "source": "nvim", "target": "{{linkedFolder}}/" } ],
+              },
+            }
+            """);
+        Dictionary<string, byte[]> repoBefore = sandbox.SnapshotRepo();
+
+        RunResult apply = sandbox.Run("apply", "--force", "--repo", sandbox.Repo);
+
+        Assert.Equal(string.Empty, apply.Error);
+        Assert.Equal(0, apply.ExitCode);
+        Assert.Null(new DirectoryInfo(linkedFolder).LinkTarget);
+        Assert.Equal(repoBefore, sandbox.SnapshotRepo());
+        Assert.Equal(File.ReadAllBytes(Path.Combine(sandbox.Repo, "nvim", "init.lua")), File.ReadAllBytes(Path.Combine(linkedFolder, "init.lua")));
+    }
+
+    [Fact]
     public void Apply_AfterLinkedFolderLeavesTheManifest_DropsItFromStateAndTouchesNothing()
     {
         Assert.SkipUnless(OperatingSystem.IsLinux(), "This case uses Linux symlinks.");
