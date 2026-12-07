@@ -253,7 +253,7 @@ public class SourceLinkTests
 
     private static string WriteOutsideFile(Sandbox sandbox, string relativePath)
     {
-        string path = Path.Combine(sandbox.Root, relativePath);
+        string path = Path.GetFullPath(Path.Combine(sandbox.Root, relativePath));
         Directory.CreateDirectory(Path.GetDirectoryName(path)!);
         File.WriteAllText(path, Secret);
         return path;
