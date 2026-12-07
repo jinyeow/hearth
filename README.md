@@ -6,7 +6,7 @@ The terms below (Manifest, Module, Placement, State, Plan, Drift, Conflict) are 
 
 ## Install
 
-Each release on the [Releases page](https://github.com/jinyeow/hearth/releases) has a self-contained `hearth` binary for Windows and Linux. It needs no .NET install. The binary is not signed yet.
+Each release on the [Releases page](https://github.com/jinyeow/hearth/releases) has a self-contained `hearth` binary for Windows and Linux. It needs no .NET install. The binary has no code signature yet.
 
 ### Windows
 
