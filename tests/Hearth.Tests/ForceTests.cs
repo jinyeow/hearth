@@ -83,7 +83,6 @@ public class ForceTests
     [Fact]
     public void ApplyBackup_WhenADeletedTargetIsADanglingLink_DeletesItWithoutABackup()
     {
-        Assert.SkipUnless(OperatingSystem.IsLinux(), "This case uses a dangling Linux symlink.");
         using Sandbox sandbox = new();
         sandbox.ApplyStandardFixture();
         sandbox.WriteRepoFile("git/gitignore", "*.log\n*.tmp\n");

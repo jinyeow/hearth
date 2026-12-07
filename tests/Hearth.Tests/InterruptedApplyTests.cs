@@ -52,7 +52,6 @@ public class InterruptedApplyTests
     [Fact]
     public void Apply_AfterATargetWriteFailedAndTheTargetIsADanglingLink_ReplacesTheLinkWithACopy()
     {
-        Assert.SkipUnless(OperatingSystem.IsLinux(), "This case uses a dangling Linux symlink.");
         using Sandbox sandbox = new();
         sandbox.WriteRepoFile("git/gitignore", "*.log\n");
         sandbox.WriteManifest("""
