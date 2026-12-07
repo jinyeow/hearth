@@ -44,13 +44,20 @@ public class LinkReplacementTests
         Assert.False(linkTargetBefore.HasFlag(FileAttributes.ReadOnly));
         Dictionary<string, byte[]> repoBefore = sandbox.SnapshotRepo();
 
-        RunResult apply = sandbox.Run("apply", "--repo", sandbox.Repo);
+        try
+        {
+            RunResult apply = sandbox.Run("apply", "--repo", sandbox.Repo);
 
-        Assert.Equal(string.Empty, apply.Error);
-        Assert.Equal(0, apply.ExitCode);
-        Assert.False(new DirectoryInfo(nvimTarget).Attributes.HasFlag(FileAttributes.ReparsePoint));
-        Assert.Equal(linkTargetBefore, File.GetAttributes(linkTarget));
-        AssertCopies(sandbox, repoBefore);
+            Assert.Equal(string.Empty, apply.Error);
+            Assert.Equal(0, apply.ExitCode);
+            Assert.False(new DirectoryInfo(nvimTarget).Attributes.HasFlag(FileAttributes.ReparsePoint));
+            Assert.Equal(linkTargetBefore, File.GetAttributes(linkTarget));
+            AssertCopies(sandbox, repoBefore);
+        }
+        finally
+        {
+            File.SetAttributes(nvimTarget, File.GetAttributes(nvimTarget) & ~FileAttributes.ReadOnly);
+        }
     }
 
     [Fact]
