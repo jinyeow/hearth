@@ -62,6 +62,6 @@ public sealed record CommandLine(string Verb, string? Repo, bool Force, bool Bac
 
     private static string Usage(IReadOnlyCollection<string> verbs)
     {
-        return $"Usage: hearth <{string.Join('|', verbs)}> [module...] [--repo <path>] [--force] [--backup]";
+        return $"Usage: hearth <{string.Join('|', verbs)}> [module...] [--repo <path>] [--force] [--backup] | hearth --version";
     }
 }

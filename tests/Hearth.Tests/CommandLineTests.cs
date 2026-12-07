@@ -7,7 +7,7 @@ public class CommandLineTests
     [Theory]
     [InlineData("--repo needs a path.", "plan", "--repo")]
     [InlineData("Unknown option '--dry-run'.", "plan", "--dry-run")]
-    [InlineData("Usage: hearth <plan|apply|import>")]
+    [InlineData("Usage: hearth <plan|apply|import> [module...] [--repo <path>] [--force] [--backup] | hearth --version")]
     [InlineData("Usage: hearth <plan|apply|import>", "deploy")]
     [InlineData("--force and --backup apply only to 'hearth apply'.", "plan", "--force")]
     [InlineData("--force and --backup apply only to 'hearth apply'.", "import", "--backup")]
