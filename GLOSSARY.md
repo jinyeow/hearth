@@ -41,7 +41,7 @@ A named group of **Placements**, such as `neovim` or `git`, that a user applies,
 _Avoid_: package, group
 
 **Capture**:
-Bringing changes made at a target back into the dotfiles repo source, by merging the target into the source.
+Bringing changes made at a target back into its source in the dotfiles repo, so the repo holds what the machine holds.
 _Avoid_: absorb, pull, sync back
 
 **Import**:
