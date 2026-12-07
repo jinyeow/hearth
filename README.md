@@ -158,7 +158,7 @@ Each acceptance criterion of a spec has tests with an `AC` trait, so one criteri
 dotnet test --filter "AC=AC4"
 ```
 
-`tests/Acceptance/Test-Acceptance.ps1` runs the same criteria against a published `hearth` binary. It needs PowerShell 7. Each run uses its own temporary folders through `HEARTH_HOME` and `HEARTH_STATE`, so it never touches your profile. It prints one PASS or FAIL line per check, and it exits 1 when a check fails. CI publishes the release form of hearth on Windows and Linux and runs the script against it.
+`tests/Acceptance/Test-Acceptance.ps1` runs the same criteria against a published `hearth` binary. It needs PowerShell 7. Each run uses its own temporary folders through `HEARTH_HOME` and `HEARTH_STATE`, so it never touches your profile. It prints one PASS or FAIL line per check, and it exits 1 when a check fails. If a step throws, the run stops, the summary counts it as a failure, and the script keeps its temporary folders for inspection. CI publishes the release form of hearth on Windows and Linux and runs the script against it.
 
 Publish hearth as a single self-contained file, then pass the binary to `-Hearth`. On Windows, use `-r win-x64` and `bin/publish/hearth.exe`.
 
@@ -175,4 +175,11 @@ The script passes PSScriptAnalyzer with no errors or warnings. CI runs PSScriptA
 ```powershell
 Install-PSResource -Name PSScriptAnalyzer -Version 1.25.0
 Invoke-ScriptAnalyzer -Path tests -Recurse -Severity Warning, Error
+```
+
+`tests/Acceptance/Test-Acceptance.Tests.ps1` tests the script itself with Pester 6.3.0. It runs on Linux, and CI runs it there:
+
+```powershell
+Install-PSResource -Name Pester -Version 6.3.0
+Invoke-Pester -Path tests/Acceptance
 ```
