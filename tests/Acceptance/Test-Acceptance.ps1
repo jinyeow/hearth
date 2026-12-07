@@ -10,8 +10,9 @@ hearth never reads or writes the real profile. A preflight run stops the script
 before any write if the binary does not honour the sandbox.
 
 The script prints the commands, their output and one PASS or FAIL line per
-check. It exits 1 when any check fails. AC10 runs only on Windows and AC11 only
-on Linux.
+check. It exits 1 when any check fails. If a step throws, the run stops, the
+summary counts it as a failure, and the fixtures are kept for inspection. AC10
+runs only on Windows and AC11 only on Linux.
 
 .PARAMETER Hearth
 The path to a published hearth binary.
@@ -687,6 +688,11 @@ try
         RealState = $realState
     }
     Test-Ac15 @realFolders
+}
+catch
+{
+    $script:Failures.Add("run stopped early: $($_.Exception.Message)")
+    throw
 }
 finally
 {

@@ -28,6 +28,16 @@ jobs:
           $results = Invoke-ScriptAnalyzer -Path tests -Recurse -Severity Warning, Error
           $results | Format-Table -AutoSize
           if ($results) { exit 1 }
+      - name: Test the acceptance script
+        if: runner.os == 'Linux'
+        shell: pwsh
+        run: |
+          Install-PSResource -Name Pester -Version 6.3.0 -Repository PSGallery -TrustRepository -Reinstall
+          $config = New-PesterConfiguration
+          $config.Run.Path = 'tests/Acceptance'
+          $config.Run.Exit = $true
+          $config.Output.Verbosity = 'Detailed'
+          Invoke-Pester -Configuration $config
       - uses: actions/setup-dotnet@v6
         with:
           global-json-file: global.json
