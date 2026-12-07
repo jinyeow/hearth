@@ -46,6 +46,7 @@ public class StateLockTests
     [UnsupportedOSPlatform("windows")]
     public void Apply_WhenTheLockIsALink_FailsAndLeavesTheLinkTargetAlone()
     {
+        Assert.SkipUnless(OperatingSystem.IsLinux(), "Unix file modes apply on Linux.");
         using Sandbox sandbox = new();
         sandbox.WriteStandardFixture();
         Directory.CreateDirectory(sandbox.State);

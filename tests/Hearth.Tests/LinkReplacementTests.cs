@@ -176,7 +176,7 @@ public class LinkReplacementTests
             {
               "version": 1,
               "modules": {
-                "neovim": [ { "source": "nvim/init.lua", "target": "{{linkedFolder}}/init.lua" } ],
+                "neovim": [ { "source": "nvim/init.lua", "target": "{{Sandbox.InJson(linkedFolder)}}/init.lua" } ],
               },
             }
             """);
@@ -289,7 +289,7 @@ public class LinkReplacementTests
             {
               "version": 1,
               "modules": {
-                "neovim": [ { "source": "nvim", "target": "{{linkedFolder}}/" } ],
+                "neovim": [ { "source": "nvim", "target": "{{Sandbox.InJson(linkedFolder)}}/" } ],
               },
             }
             """);
@@ -414,7 +414,7 @@ public class LinkReplacementTests
             {
               "version": 1,
               "modules": {
-                "neovim": [ { "source": "nvim/init.lua", "target": "{{linkedFolder}}/init.lua" } ],
+                "neovim": [ { "source": "nvim/init.lua", "target": "{{Sandbox.InJson(linkedFolder)}}/init.lua" } ],
               },
             }
             """);
