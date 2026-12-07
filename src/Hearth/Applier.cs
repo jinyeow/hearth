@@ -30,7 +30,7 @@ public static class Applier
             StoreContent(hash, content, host);
             StateEntry recorded = Record(placement, manifest, hash);
             WriteIntent.Record(recorded, host);
-            Links.RemoveAbove(placement);
+            Links.RemoveAbove(placement, host.Home, host.Os);
             TargetWriter.Write(placement.TargetPath, content, TargetWriter.ModeOf(placement.SourcePath));
             current = current.With(recorded, host.Os);
             current.Save(host);

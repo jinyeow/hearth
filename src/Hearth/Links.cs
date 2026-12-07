@@ -2,8 +2,19 @@ namespace Hearth;
 
 public static class Links
 {
-    public static string? Topmost(Placement placement)
+    public static string? Topmost(Placement placement, string home, HostOs os)
     {
+        string? above = LinkedFoldersAbove(placement.TargetRoot, home, os).LastOrDefault();
+        if (above is not null)
+        {
+            if (!IsUnder(placement.TargetRoot, home, os))
+            {
+                throw new HearthException($"{placement.TargetPath}: the folder {above} is a link outside the home folder, so hearth does not replace it. Replace the link with a real folder, or change the target.");
+            }
+
+            return above;
+        }
+
         string relative = Path.GetRelativePath(placement.TargetRoot, placement.TargetPath);
         string current = placement.TargetRoot;
         if (IsLink(current))
@@ -30,25 +41,12 @@ public static class Links
 
     public static bool HasLinkedFolder(string target, string home, HostOs os)
     {
-        StringComparison comparison = PathComparison.For(os);
-        string homeFolder = Path.TrimEndingDirectorySeparator(home);
-        string bound = target.StartsWith(homeFolder + Path.DirectorySeparatorChar, comparison) ? homeFolder : Path.GetPathRoot(target)!;
-        for (DirectoryInfo? folder = Directory.GetParent(target);
-            folder is not null && !string.Equals(Path.TrimEndingDirectorySeparator(folder.FullName), Path.TrimEndingDirectorySeparator(bound), comparison);
-            folder = folder.Parent)
-        {
-            if (folder.LinkTarget is not null)
-            {
-                return true;
-            }
-        }
-
-        return false;
+        return LinkedFoldersAbove(target, home, os).Any();
     }
 
-    public static void RemoveAbove(Placement placement)
+    public static void RemoveAbove(Placement placement, string home, HostOs os)
     {
-        string? link = Topmost(placement);
+        string? link = Topmost(placement, home, os);
         if (link is null)
         {
             return;
@@ -69,6 +67,26 @@ public static class Links
         {
             throw new HearthException($"could not remove the link {link}: {exception.Message}", exception);
         }
+    }
+
+    private static IEnumerable<string> LinkedFoldersAbove(string path, string home, HostOs os)
+    {
+        StringComparison comparison = PathComparison.For(os);
+        string bound = IsUnder(path, home, os) ? Path.TrimEndingDirectorySeparator(home) : Path.GetPathRoot(path)!;
+        for (DirectoryInfo? folder = Directory.GetParent(path);
+            folder is not null && !string.Equals(Path.TrimEndingDirectorySeparator(folder.FullName), Path.TrimEndingDirectorySeparator(bound), comparison);
+            folder = folder.Parent)
+        {
+            if (folder.LinkTarget is not null)
+            {
+                yield return folder.FullName;
+            }
+        }
+    }
+
+    private static bool IsUnder(string path, string home, HostOs os)
+    {
+        return path.StartsWith(Path.TrimEndingDirectorySeparator(home) + Path.DirectorySeparatorChar, PathComparison.For(os));
     }
 
     private static bool IsLink(string path)
