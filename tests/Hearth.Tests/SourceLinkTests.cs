@@ -213,6 +213,44 @@ public class SourceLinkTests
         Assert.Contains("dead", result.Output, StringComparison.Ordinal);
     }
 
+    [Fact]
+    public void Apply_WithFolderSourceLinkedToAnEmptyFolderOutsideTheRepo_FailsAndKeepsTargets()
+    {
+        using Sandbox sandbox = new();
+        sandbox.WriteRepoFile("nvim/init.lua", "-- init\n");
+        sandbox.WriteManifest("""
+            { "version": 1, "modules": { "neovim": [ { "source": "nvim", "target": "{home}/.config/nvim" } ] } }
+            """);
+        Assert.Equal(0, sandbox.Run("apply", "--repo", sandbox.Repo).ExitCode);
+        string emptyOutside = Path.Combine(sandbox.Root, "empty");
+        Directory.CreateDirectory(emptyOutside);
+        Directory.Delete(Path.Combine(sandbox.Repo, "nvim"), recursive: true);
+        Directory.CreateSymbolicLink(Path.Combine(sandbox.Repo, "nvim"), emptyOutside);
+
+        RunResult result = sandbox.Run("apply", "--repo", sandbox.Repo);
+
+        Assert.Equal(1, result.ExitCode);
+        Assert.Contains($"the source {Path.Combine(sandbox.Repo, "nvim")} resolves through a link to {emptyOutside}, which is outside the repo", result.Error, StringComparison.Ordinal);
+        Assert.Equal("-- init\n", File.ReadAllText(Path.Combine(sandbox.Home, ".config", "nvim", "init.lua")));
+    }
+
+    [Fact]
+    public void Plan_WithSourceLinkedOutsideTheRepoInAPlacementForTheOtherOs_Fails()
+    {
+        using Sandbox sandbox = new();
+        string secret = WriteOutsideFile(sandbox, "secret/key");
+        Directory.CreateDirectory(Path.Combine(sandbox.Repo, "cfg"));
+        File.CreateSymbolicLink(Path.Combine(sandbox.Repo, "cfg", "key"), secret);
+        string otherOs = OperatingSystem.IsWindows() ? "linux" : "windows";
+        sandbox.WriteManifest($$"""
+            { "version": 1, "modules": { "keys": [ { "source": "cfg/key", "target": { "{{otherOs}}": "{home}/.key" } } ] } }
+            """);
+
+        RunResult result = sandbox.Run("plan", "--repo", sandbox.Repo);
+
+        AssertRejected(sandbox, result, Path.Combine(sandbox.Repo, "cfg", "key"));
+    }
+
     private static string WriteOutsideFile(Sandbox sandbox, string relativePath)
     {
         string path = Path.Combine(sandbox.Root, relativePath);

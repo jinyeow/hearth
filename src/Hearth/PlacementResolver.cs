@@ -11,13 +11,14 @@ public static class PlacementResolver
         {
             foreach (PlacementDeclaration declaration in module.Placements)
             {
+                string sourcePath = Path.GetFullPath(Path.Combine(manifest.RepoRoot, declaration.Source));
+                RequireInsideRepo(manifest, declaration, sourcePath, realRepoRoot, host.Os);
                 string? target = host.Os == HostOs.Windows ? declaration.WindowsTarget : declaration.LinuxTarget;
                 if (target is null)
                 {
                     continue;
                 }
 
-                string sourcePath = Path.GetFullPath(Path.Combine(manifest.RepoRoot, declaration.Source));
                 string resolved = PathTokens.Resolve(
                     target,
                     host,
@@ -30,12 +31,7 @@ public static class PlacementResolver
                 string targetPath = Path.GetFullPath(resolved);
                 foreach (Placement placement in Expand(module.Name, sourcePath, targetPath))
                 {
-                    string realSource = Links.RealPath(placement.SourcePath);
-                    if (!PathComparison.IsWithin(realSource, realRepoRoot, host.Os))
-                    {
-                        throw new HearthException($"{manifest.Path}: {declaration.Describe()}: the source {placement.SourcePath} resolves through a link to {realSource}, which is outside the repo.");
-                    }
-
+                    RequireInsideRepo(manifest, declaration, placement.SourcePath, realRepoRoot, host.Os);
                     if (!claimed.TryAdd(placement.TargetPath, declaration))
                     {
                         throw new HearthException($"{manifest.Path}: {claimed[placement.TargetPath].Describe()} and {declaration.Describe()} both place {placement.TargetPath}.");
@@ -47,6 +43,15 @@ public static class PlacementResolver
         }
 
         return placements;
+    }
+
+    private static void RequireInsideRepo(Manifest manifest, PlacementDeclaration declaration, string sourcePath, string realRepoRoot, HostOs os)
+    {
+        string realSource = Links.RealPath(sourcePath);
+        if (!PathComparison.IsWithin(realSource, realRepoRoot, os))
+        {
+            throw new HearthException($"{manifest.Path}: {declaration.Describe()}: the source {sourcePath} resolves through a link to {realSource}, which is outside the repo.");
+        }
     }
 
     private static IEnumerable<Placement> Expand(string module, string sourcePath, string targetPath)
