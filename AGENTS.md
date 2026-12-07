@@ -13,3 +13,9 @@ The five default triage labels: `needs-triage`, `needs-info`, `ready-for-agent`,
 ### Domain docs
 
 Single-context: one `GLOSSARY.md` and `docs/adr/` at the repo root, created when first needed. See `docs/agents/domain.md`.
+
+## Merging pull requests
+
+- Merge a pull request only after review, when CI is green on its head and no work is left on it.
+- When the owner tells you to merge that pull request, merge it. If the ruleset still blocks the merge, use the owner's admin bypass, and say in your report which rule you bypassed.
+- When the owner has not told you to merge it, ask the owner before you merge. Name the rule that blocks the merge.
