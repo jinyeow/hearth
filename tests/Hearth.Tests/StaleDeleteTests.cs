@@ -57,6 +57,33 @@ public class StaleDeleteTests
     }
 
     [Fact]
+    public void Apply_WhenAStaleTargetIsAReadableLinkThroughALinkedFolder_ReportsConflictAndKeepsTheLink()
+    {
+        Assert.SkipUnless(OperatingSystem.IsLinux(), "This case uses a relative Linux symlink.");
+        using Sandbox sandbox = new();
+        sandbox.ApplyStandardFixture();
+        File.Delete(Path.Combine(sandbox.Repo, "nvim", "lua", "options.lua"));
+        string deep = Path.Combine(sandbox.Root, "deep", "a");
+        Directory.CreateDirectory(Path.Combine(deep, "real"));
+        Directory.CreateDirectory(Path.Combine(deep, "other"));
+        File.WriteAllText(Path.Combine(deep, "other", "content"), "-- edited here\n");
+        Directory.CreateSymbolicLink(Path.Combine(sandbox.Root, "linked"), Path.Combine("deep", "a", "real"));
+        File.CreateSymbolicLink(Path.Combine(deep, "real", "options.lua"), Path.Combine("..", "other", "content"));
+        string target = Path.Combine(sandbox.Home, ".config", "nvim", "lua", "options.lua");
+        File.Delete(target);
+        File.CreateSymbolicLink(target, Path.Combine(sandbox.Root, "linked", "options.lua"));
+
+        RunResult apply = sandbox.Run("apply", "--repo", sandbox.Repo);
+
+        Assert.Equal(3, apply.ExitCode);
+        Assert.Contains(
+            "Plan: 0 to add, 0 to modify, 0 to delete, 0 unmanaged, 0 drift, 1 conflict, 3 unchanged.",
+            apply.Output);
+        Assert.Equal("-- edited here\n", File.ReadAllText(target));
+        Assert.Equal(4, sandbox.ReadStateEntryCount());
+    }
+
+    [Fact]
     public void Apply_AfterSourceFileRemovedAndTargetEdited_ReportsConflictAndKeepsTarget()
     {
         using Sandbox sandbox = new();

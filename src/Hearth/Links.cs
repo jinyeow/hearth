@@ -1,3 +1,5 @@
+using Microsoft.Win32.SafeHandles;
+
 namespace Hearth;
 
 public static class Links
@@ -75,8 +77,24 @@ public static class Links
             return false;
         }
 
-        FileInfo file = new(path);
-        return file.LinkTarget is null || file.ResolveLinkTarget(returnFinalTarget: true) is { Exists: true };
+        if (new FileInfo(path).LinkTarget is null)
+        {
+            return true;
+        }
+
+        try
+        {
+            using SafeFileHandle handle = File.OpenHandle(path);
+            return true;
+        }
+        catch (FileNotFoundException)
+        {
+            return false;
+        }
+        catch (DirectoryNotFoundException)
+        {
+            return false;
+        }
     }
 
     private static IEnumerable<string> LinkedFoldersAbove(string path, string home, HostOs os)
