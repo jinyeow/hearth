@@ -27,10 +27,10 @@ $expected = ((Get-Content SHA256SUMS) -match " $zip$" -split '\s+')[0]
 if ((Get-FileHash $zip -Algorithm SHA256).Hash -ne $expected) { throw "$zip does not match SHA256SUMS." }
 ```
 
-Optionally, check that the hearth release workflow built the zip. This needs the [GitHub CLI](https://cli.github.com), signed in with `gh auth login`:
+Optionally, check that the hearth release workflow built the zip from the release tag. This needs the [GitHub CLI](https://cli.github.com), signed in with `gh auth login`:
 
 ```powershell
-gh attestation verify $zip --repo jinyeow/hearth --signer-workflow jinyeow/hearth/.github/workflows/release.yml
+gh attestation verify $zip --repo jinyeow/hearth --signer-workflow jinyeow/hearth/.github/workflows/release.yml --source-ref "refs/tags/v$version"
 ```
 
 Extract it to `%LOCALAPPDATA%\Programs\hearth` and add that folder to your user PATH. The script reads and writes the raw registry value, so entries such as `%USERPROFILE%\bin` stay unexpanded. It then tells Windows that the environment changed, and warns you if Windows does not confirm it:
@@ -78,10 +78,10 @@ sha256sum --ignore-missing -c SHA256SUMS &&
 
 If the shell cannot find `hearth`, add `~/.local/bin` to your `PATH`.
 
-Optionally, check that the hearth release workflow built the archive. This needs the [GitHub CLI](https://cli.github.com), signed in with `gh auth login`:
+Optionally, check that the hearth release workflow built the archive from the release tag. This needs the [GitHub CLI](https://cli.github.com), signed in with `gh auth login`:
 
 ```bash
-gh attestation verify "hearth-$version-linux-x64.tar.gz" --repo jinyeow/hearth --signer-workflow jinyeow/hearth/.github/workflows/release.yml
+gh attestation verify "hearth-$version-linux-x64.tar.gz" --repo jinyeow/hearth --signer-workflow jinyeow/hearth/.github/workflows/release.yml --source-ref "refs/tags/v$version"
 ```
 
 ## Build
