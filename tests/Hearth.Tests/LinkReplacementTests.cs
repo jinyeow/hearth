@@ -28,6 +28,41 @@ public class LinkReplacementTests
     }
 
     [Fact]
+    [Trait("AC", "AC10")]
+    public void Apply_OverAReadOnlyWindowsJunction_ReplacesItAndLeavesTheTargetAttributes()
+    {
+        Assert.SkipUnless(OperatingSystem.IsWindows(), "Junctions exist only on Windows.");
+        using Sandbox sandbox = new();
+        sandbox.WriteStandardFixture();
+        string nvimTarget = Path.Combine(sandbox.Home, ".config", "nvim");
+        string linkTarget = Path.Combine(sandbox.Repo, "nvim");
+        Directory.CreateDirectory(Path.GetDirectoryName(nvimTarget)!);
+        CreateJunction(nvimTarget, linkTarget);
+        try
+        {
+            File.SetAttributes(linkTarget, File.GetAttributes(linkTarget) | FileAttributes.ReadOnly);
+            File.SetAttributes(nvimTarget, File.GetAttributes(nvimTarget) | FileAttributes.ReadOnly);
+            FileAttributes linkTargetBefore = File.GetAttributes(linkTarget);
+            Assert.True(File.GetAttributes(nvimTarget).HasFlag(FileAttributes.ReadOnly), $"junction attributes: {File.GetAttributes(nvimTarget)}");
+            Assert.True(linkTargetBefore.HasFlag(FileAttributes.ReadOnly), $"junction target attributes: {linkTargetBefore}");
+            Dictionary<string, byte[]> repoBefore = sandbox.SnapshotRepo();
+
+            RunResult apply = sandbox.Run("apply", "--repo", sandbox.Repo);
+
+            Assert.Equal(string.Empty, apply.Error);
+            Assert.Equal(0, apply.ExitCode);
+            Assert.False(new DirectoryInfo(nvimTarget).Attributes.HasFlag(FileAttributes.ReparsePoint));
+            Assert.Equal(linkTargetBefore, File.GetAttributes(linkTarget));
+            AssertCopies(sandbox, repoBefore);
+        }
+        finally
+        {
+            RemoveLeftoverJunction(nvimTarget);
+            File.SetAttributes(linkTarget, File.GetAttributes(linkTarget) & ~FileAttributes.ReadOnly);
+        }
+    }
+
+    [Fact]
     [Trait("AC", "AC11")]
     public void ImportThenApply_OverLinuxSymlinks_ReplacesThemWithCopies()
     {
@@ -356,6 +391,16 @@ public class LinkReplacementTests
         }
 
         sandbox.AssertNoLinks();
+    }
+
+    private static void RemoveLeftoverJunction(string path)
+    {
+        DirectoryInfo folder = new(path);
+        if (folder.Exists && folder.LinkTarget is not null)
+        {
+            folder.Attributes &= ~FileAttributes.ReadOnly;
+            folder.Delete();
+        }
     }
 
     private static void CreateJunction(string link, string target)
