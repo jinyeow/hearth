@@ -81,6 +81,27 @@ public class ForceTests
     }
 
     [Fact]
+    public void ApplyBackup_WhenADeletedTargetIsADanglingLink_DeletesItWithoutABackup()
+    {
+        Assert.SkipUnless(OperatingSystem.IsLinux(), "This case uses a dangling Linux symlink.");
+        using Sandbox sandbox = new();
+        sandbox.ApplyStandardFixture();
+        sandbox.WriteRepoFile("git/gitignore", "*.log\n*.tmp\n");
+        File.Delete(Path.Combine(sandbox.Repo, "nvim", "lua", "options.lua"));
+        string target = Path.Combine(sandbox.Home, ".config", "nvim", "lua", "options.lua");
+        File.Delete(target);
+        File.CreateSymbolicLink(target, Path.Combine(sandbox.Root, "missing.lua"));
+
+        RunResult apply = sandbox.Run("apply", "--backup", "--repo", sandbox.Repo);
+
+        Assert.Equal(string.Empty, apply.Error);
+        Assert.Equal(0, apply.ExitCode);
+        Assert.Null(new FileInfo(target).LinkTarget);
+        string backup = Assert.Single(Directory.EnumerateFiles(Path.Combine(sandbox.State, "backups"), "*", SearchOption.AllDirectories));
+        Assert.Equal("*.log\n", File.ReadAllText(backup));
+    }
+
+    [Fact]
     public void ApplyBackup_OnWindows_KeepsACopyOfADevicePathTarget()
     {
         Assert.SkipUnless(OperatingSystem.IsWindows(), "Device paths exist only on Windows.");
