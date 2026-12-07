@@ -63,7 +63,7 @@ public static class Applier
             host.StateDirectory,
             BackupFolderName,
             DateTime.UtcNow.ToString("yyyyMMdd'T'HHmmssfff'Z'", CultureInfo.InvariantCulture));
-        foreach (PlanEntry entry in entries.Where(entry => File.Exists(entry.Placement.TargetPath)))
+        foreach (PlanEntry entry in entries.Where(entry => Links.IsReadableFile(entry.Placement.TargetPath)))
         {
             BackUp(entry.Placement.TargetPath, backupFolder);
         }
