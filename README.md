@@ -6,7 +6,7 @@ The terms below (Manifest, Module, Placement, State, Plan, Drift, Conflict) are 
 
 ## Install
 
-Each release on the [Releases page](https://github.com/jinyeow/hearth/releases) has a self-contained `hearth` binary for Windows and Linux. It needs no .NET install. The binary is not signed yet.
+Each release on the [Releases page](https://github.com/jinyeow/hearth/releases) has a self-contained `hearth` binary for Windows and Linux. It needs no .NET install. The binary has no code signature yet.
 
 ### Windows
 
@@ -27,13 +27,13 @@ $expected = ((Get-Content SHA256SUMS) -match " $zip$" -split '\s+')[0]
 if ((Get-FileHash $zip -Algorithm SHA256).Hash -ne $expected) { throw "$zip does not match SHA256SUMS." }
 ```
 
-Optionally, check that the hearth release workflow built the zip. This needs the [GitHub CLI](https://cli.github.com), signed in with `gh auth login`:
+Optionally, check that the hearth release workflow built the zip from the release tag. This needs the [GitHub CLI](https://cli.github.com), signed in with `gh auth login`:
 
 ```powershell
-gh attestation verify $zip --repo jinyeow/hearth --signer-workflow jinyeow/hearth/.github/workflows/release.yml
+gh attestation verify $zip --repo jinyeow/hearth --signer-workflow jinyeow/hearth/.github/workflows/release.yml --source-ref "refs/tags/v$version"
 ```
 
-Extract it to `%LOCALAPPDATA%\Programs\hearth` and add that folder to your user PATH. The script reads and writes the raw registry value, so entries such as `%USERPROFILE%\bin` stay unexpanded. It then tells Windows that the environment changed:
+Extract it to `%LOCALAPPDATA%\Programs\hearth` and add that folder to your user PATH. The script reads and writes the raw registry value, so entries such as `%USERPROFILE%\bin` stay unexpanded. It then tells Windows that the environment changed, and warns you if Windows does not confirm it:
 
 ```powershell
 $folder = Join-Path $env:LOCALAPPDATA 'Programs\hearth'
@@ -45,7 +45,10 @@ if (($userPath -split ';') -notcontains $folder)
     $key.SetValue('Path', "$userPath;$folder", 'ExpandString')
     Add-Type -Namespace Win32 -Name Environment -MemberDefinition '[DllImport("user32.dll", CharSet = CharSet.Unicode)] public static extern IntPtr SendMessageTimeout(IntPtr hWnd, uint msg, UIntPtr wParam, string lParam, uint flags, uint timeout, out UIntPtr result);'
     $result = [UIntPtr]::Zero
-    [void][Win32.Environment]::SendMessageTimeout([IntPtr]0xffff, 0x1A, [UIntPtr]::Zero, 'Environment', 2, 5000, [ref]$result)
+    if ([Win32.Environment]::SendMessageTimeout([IntPtr]0xffff, 0x1A, [UIntPtr]::Zero, 'Environment', 2, 5000, [ref]$result) -eq [IntPtr]::Zero)
+    {
+        Write-Warning "The user PATH is saved, but Windows did not confirm the change. If a new terminal cannot find hearth, sign out and sign in again."
+    }
 }
 $key.Close()
 ```
@@ -62,11 +65,24 @@ If you downloaded the zip in a browser, run `Unblock-File $zip` before you extra
 
 hearth needs the ICU library (`libicu`). Most distributions install it by default.
 
+Set `version` to the release you want, then download the archive and `SHA256SUMS`:
+
 ```bash
 version=0.1.0
 base=https://github.com/jinyeow/hearth/releases/download/v$version
 curl -fsSLO "$base/hearth-$version-linux-x64.tar.gz"
 curl -fsSLO "$base/SHA256SUMS"
+```
+
+Optionally, check that the hearth release workflow built the archive from the release tag. This needs the [GitHub CLI](https://cli.github.com), signed in with `gh auth login`:
+
+```bash
+gh attestation verify "hearth-$version-linux-x64.tar.gz" --repo jinyeow/hearth --signer-workflow jinyeow/hearth/.github/workflows/release.yml --source-ref "refs/tags/v$version"
+```
+
+Check the archive against `SHA256SUMS`, then extract it to `~/.local/bin`. The chain stops when the checksums differ:
+
+```bash
 sha256sum --ignore-missing -c SHA256SUMS &&
   mkdir -p ~/.local/bin &&
   tar -xzf "hearth-$version-linux-x64.tar.gz" -C ~/.local/bin &&
@@ -74,12 +90,6 @@ sha256sum --ignore-missing -c SHA256SUMS &&
 ```
 
 If the shell cannot find `hearth`, add `~/.local/bin` to your `PATH`.
-
-Optionally, check that the hearth release workflow built the archive. This needs the [GitHub CLI](https://cli.github.com), signed in with `gh auth login`:
-
-```bash
-gh attestation verify "hearth-$version-linux-x64.tar.gz" --repo jinyeow/hearth --signer-workflow jinyeow/hearth/.github/workflows/release.yml
-```
 
 ## Build
 
