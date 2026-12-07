@@ -54,13 +54,14 @@ public static class Links
 
         try
         {
-            FileSystemInfo info = Directory.Exists(link) ? new DirectoryInfo(link) : new FileInfo(link);
-            if (os == HostOs.Windows)
+            if (Directory.Exists(link))
             {
-                info.Attributes &= ~FileAttributes.ReadOnly;
+                Directory.Delete(link, recursive: false);
             }
-
-            info.Delete();
+            else
+            {
+                File.Delete(link);
+            }
         }
         catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
         {
