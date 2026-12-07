@@ -25,7 +25,7 @@ public sealed record Plan(IReadOnlyList<PlanEntry> Entries)
         bool InScope(string module) => modules.Count == 0 || modules.Contains(module);
         List<PlanEntry> entries = placements
             .Where(placement => InScope(placement.Module))
-            .Select(placement => new PlanEntry(placement, Classify(placement, state, os), Removed: false, UnderLinkedFolder: false))
+            .Select(placement => new PlanEntry(placement, Classify(placement, state, home, os), Removed: false, UnderLinkedFolder: false))
             .ToList();
         foreach (StateEntry stale in state.Entries.Where(entry => InScope(entry.Module) && !placements.Any(placement => string.Equals(placement.TargetPath, entry.Target, comparison))))
         {
@@ -58,9 +58,9 @@ public sealed record Plan(IReadOnlyList<PlanEntry> Entries)
             : PlanAction.Delete;
     }
 
-    private static PlanAction Classify(Placement placement, State state, HostOs os)
+    private static PlanAction Classify(Placement placement, State state, string home, HostOs os)
     {
-        if (Links.Topmost(placement) is not null)
+        if (Links.Topmost(placement, home, os) is not null)
         {
             return PlanAction.Modify;
         }

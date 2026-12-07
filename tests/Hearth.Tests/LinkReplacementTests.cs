@@ -99,6 +99,66 @@ public class LinkReplacementTests
     }
 
     [Fact]
+    public void Apply_WhenAFolderAboveAFilePlacementIsALink_ReplacesTheLinkWithACopy()
+    {
+        Assert.SkipUnless(OperatingSystem.IsLinux(), "This case uses Linux symlinks.");
+        using Sandbox sandbox = new();
+        sandbox.WriteStandardFixture();
+        string nvimTarget = Path.Combine(sandbox.Home, ".config", "nvim");
+        Directory.CreateDirectory(Path.GetDirectoryName(nvimTarget)!);
+        Directory.CreateSymbolicLink(nvimTarget, Path.Combine(sandbox.Repo, "nvim"));
+        sandbox.WriteManifest("""
+            {
+              "version": 1,
+              "modules": {
+                "neovim": [ { "source": "nvim/init.lua", "target": "{home}/.config/nvim/init.lua" } ],
+              },
+            }
+            """);
+        Dictionary<string, byte[]> repoBefore = sandbox.SnapshotRepo();
+
+        RunResult plan = sandbox.Run("plan", "--repo", sandbox.Repo);
+        RunResult apply = sandbox.Run("apply", "--repo", sandbox.Repo);
+
+        Assert.Equal(
+            "Plan: 0 to add, 1 to modify, 0 to delete, 0 unmanaged, 0 drift, 0 conflict, 0 unchanged.",
+            Sandbox.LastLine(plan.Output));
+        Assert.Equal(0, apply.ExitCode);
+        Assert.Null(new DirectoryInfo(nvimTarget).LinkTarget);
+        Assert.Equal(repoBefore, sandbox.SnapshotRepo());
+        Assert.Equal(File.ReadAllBytes(Path.Combine(sandbox.Repo, "nvim", "init.lua")), File.ReadAllBytes(Path.Combine(nvimTarget, "init.lua")));
+        Assert.Equal(1, sandbox.ReadStateEntryCount());
+    }
+
+    [Fact]
+    public void Apply_WhenAFolderAboveTheTargetRootOutsideHomeIsALink_StopsAndNamesTheLink()
+    {
+        Assert.SkipUnless(OperatingSystem.IsLinux(), "This case uses Linux symlinks.");
+        using Sandbox sandbox = new();
+        sandbox.WriteStandardFixture();
+        string linkedFolder = Path.Combine(sandbox.Root, "outside", "nvim");
+        Directory.CreateDirectory(Path.GetDirectoryName(linkedFolder)!);
+        Directory.CreateSymbolicLink(linkedFolder, Path.Combine(sandbox.Repo, "nvim"));
+        sandbox.WriteManifest($$"""
+            {
+              "version": 1,
+              "modules": {
+                "neovim": [ { "source": "nvim/init.lua", "target": "{{linkedFolder}}/init.lua" } ],
+              },
+            }
+            """);
+        Dictionary<string, byte[]> repoBefore = sandbox.SnapshotRepo();
+
+        RunResult apply = sandbox.Run("apply", "--force", "--repo", sandbox.Repo);
+
+        Assert.Equal(1, apply.ExitCode);
+        Assert.Contains($"the folder {linkedFolder} is a link outside the home folder", apply.Error, StringComparison.Ordinal);
+        Assert.Equal(Path.Combine(sandbox.Repo, "nvim"), new DirectoryInfo(linkedFolder).LinkTarget);
+        Assert.Equal(repoBefore, sandbox.SnapshotRepo());
+        Assert.False(File.Exists(Path.Combine(sandbox.State, "state.json")));
+    }
+
+    [Fact]
     public void Apply_AfterLinkedFolderLeavesTheManifest_DropsItFromStateAndTouchesNothing()
     {
         Assert.SkipUnless(OperatingSystem.IsLinux(), "This case uses Linux symlinks.");
@@ -156,8 +216,9 @@ public class LinkReplacementTests
         Assert.SkipUnless(OperatingSystem.IsLinux(), "This case uses Linux symlinks.");
         using Sandbox sandbox = new();
         sandbox.WriteStandardFixture();
-        Directory.CreateDirectory(Path.Combine(sandbox.Home, ".config"));
-        Directory.CreateSymbolicLink(Path.Combine(sandbox.Home, ".config", "nvim"), Path.Combine(sandbox.Repo, "nvim"));
+        string nvimTarget = Path.Combine(sandbox.Home, ".config", "nvim");
+        Directory.CreateDirectory(nvimTarget);
+        File.Copy(Path.Combine(sandbox.Repo, "nvim", "init.lua"), Path.Combine(nvimTarget, "init.lua"));
         sandbox.WriteManifest("""
             {
               "version": 1,
@@ -167,6 +228,9 @@ public class LinkReplacementTests
             }
             """);
         Assert.Equal(0, sandbox.Run("import", "--repo", sandbox.Repo).ExitCode);
+        Assert.Equal(1, sandbox.ReadStateEntryCount());
+        Directory.Delete(nvimTarget, recursive: true);
+        Directory.CreateSymbolicLink(nvimTarget, Path.Combine(sandbox.Repo, "nvim"));
         sandbox.WriteManifest("""{ "version": 1, "modules": {} }""");
         Dictionary<string, byte[]> repoBefore = sandbox.SnapshotRepo();
 
@@ -203,8 +267,8 @@ public class LinkReplacementTests
         using Sandbox sandbox = new();
         sandbox.WriteStandardFixture();
         string linkedFolder = Path.Combine(sandbox.Root, "outside", "nvim");
-        Directory.CreateDirectory(Path.GetDirectoryName(linkedFolder)!);
-        Directory.CreateSymbolicLink(linkedFolder, Path.Combine(sandbox.Repo, "nvim"));
+        Directory.CreateDirectory(linkedFolder);
+        File.Copy(Path.Combine(sandbox.Repo, "nvim", "init.lua"), Path.Combine(linkedFolder, "init.lua"));
         sandbox.WriteManifest($$"""
             {
               "version": 1,
@@ -214,6 +278,9 @@ public class LinkReplacementTests
             }
             """);
         Assert.Equal(0, sandbox.Run("import", "--repo", sandbox.Repo).ExitCode);
+        Assert.Equal(1, sandbox.ReadStateEntryCount());
+        Directory.Delete(linkedFolder, recursive: true);
+        Directory.CreateSymbolicLink(linkedFolder, Path.Combine(sandbox.Repo, "nvim"));
         sandbox.WriteManifest("""{ "version": 1, "modules": {} }""");
         Dictionary<string, byte[]> repoBefore = sandbox.SnapshotRepo();
 
