@@ -38,14 +38,14 @@ public class LinkReplacementTests
         string linkTarget = Path.Combine(sandbox.Repo, "nvim");
         Directory.CreateDirectory(Path.GetDirectoryName(nvimTarget)!);
         CreateJunction(nvimTarget, linkTarget);
-        File.SetAttributes(nvimTarget, File.GetAttributes(nvimTarget) | FileAttributes.ReadOnly);
-        FileAttributes linkTargetBefore = File.GetAttributes(linkTarget);
-        Assert.True(File.GetAttributes(nvimTarget).HasFlag(FileAttributes.ReadOnly));
-        Assert.False(linkTargetBefore.HasFlag(FileAttributes.ReadOnly));
-        Dictionary<string, byte[]> repoBefore = sandbox.SnapshotRepo();
-
         try
         {
+            File.SetAttributes(nvimTarget, File.GetAttributes(nvimTarget) | FileAttributes.ReadOnly);
+            FileAttributes linkTargetBefore = File.GetAttributes(linkTarget);
+            Assert.True(File.GetAttributes(nvimTarget).HasFlag(FileAttributes.ReadOnly), $"junction attributes: {File.GetAttributes(nvimTarget)}");
+            Assert.False(linkTargetBefore.HasFlag(FileAttributes.ReadOnly), $"junction target attributes: {linkTargetBefore}");
+            Dictionary<string, byte[]> repoBefore = sandbox.SnapshotRepo();
+
             RunResult apply = sandbox.Run("apply", "--repo", sandbox.Repo);
 
             Assert.Equal(string.Empty, apply.Error);
@@ -56,7 +56,8 @@ public class LinkReplacementTests
         }
         finally
         {
-            File.SetAttributes(nvimTarget, File.GetAttributes(nvimTarget) & ~FileAttributes.ReadOnly);
+            ClearReadOnly(nvimTarget);
+            ClearReadOnly(linkTarget);
         }
     }
 
@@ -389,6 +390,14 @@ public class LinkReplacementTests
         }
 
         sandbox.AssertNoLinks();
+    }
+
+    private static void ClearReadOnly(string path)
+    {
+        if (Directory.Exists(path))
+        {
+            File.SetAttributes(path, File.GetAttributes(path) & ~FileAttributes.ReadOnly);
+        }
     }
 
     private static void CreateJunction(string link, string target)
