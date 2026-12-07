@@ -12,7 +12,7 @@ public static class ManifestLoader
         AllowTrailingCommas = true,
     };
 
-    public static Manifest Load(string manifestPath)
+    public static Manifest Load(string manifestPath, HostOs os)
     {
         string repoRoot = Path.GetDirectoryName(manifestPath)!;
         using JsonDocument document = Parse(manifestPath);
@@ -38,7 +38,7 @@ public static class ManifestLoader
         List<ModuleDeclaration> moduleDeclarations = [];
         foreach (JsonProperty module in modules.EnumerateObject())
         {
-            moduleDeclarations.Add(ReadModule(manifestPath, repoRoot, module));
+            moduleDeclarations.Add(ReadModule(manifestPath, repoRoot, os, module));
         }
 
         return new Manifest(manifestPath, repoRoot, moduleDeclarations);
@@ -56,7 +56,7 @@ public static class ManifestLoader
         }
     }
 
-    private static ModuleDeclaration ReadModule(string manifestPath, string repoRoot, JsonProperty module)
+    private static ModuleDeclaration ReadModule(string manifestPath, string repoRoot, HostOs os, JsonProperty module)
     {
         if (module.Value.ValueKind != JsonValueKind.Array)
         {
@@ -67,14 +67,14 @@ public static class ManifestLoader
         int index = 0;
         foreach (JsonElement placement in module.Value.EnumerateArray())
         {
-            placements.Add(ReadPlacement(manifestPath, repoRoot, module.Name, index, placement));
+            placements.Add(ReadPlacement(manifestPath, repoRoot, os, module.Name, index, placement));
             index++;
         }
 
         return new ModuleDeclaration(module.Name, placements);
     }
 
-    private static PlacementDeclaration ReadPlacement(string manifestPath, string repoRoot, string module, int index, JsonElement placement)
+    private static PlacementDeclaration ReadPlacement(string manifestPath, string repoRoot, HostOs os, string module, int index, JsonElement placement)
     {
         string location = $"modules.{module}[{index}]";
         if (placement.ValueKind != JsonValueKind.Object
@@ -90,11 +90,7 @@ public static class ManifestLoader
             : throw Error(manifestPath, $"{location} (source '{source}') has no 'target'.");
 
         string sourcePath = Path.GetFullPath(Path.Combine(repoRoot, source));
-        string relativeSource = Path.GetRelativePath(repoRoot, sourcePath);
-        if (Path.IsPathRooted(source)
-            || Path.IsPathFullyQualified(relativeSource)
-            || relativeSource == ".."
-            || relativeSource.StartsWith(".." + Path.DirectorySeparatorChar, StringComparison.Ordinal))
+        if (Path.IsPathRooted(source) || !PathComparison.IsWithin(sourcePath, repoRoot, os))
         {
             throw Error(manifestPath, $"{declaration.Describe()}: the source '{source}' is outside the repo.");
         }

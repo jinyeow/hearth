@@ -19,7 +19,7 @@ public static class Cli
         {
             host = host.WithOverrides();
             CommandLine commandLine = CommandLine.Parse(args, Verbs);
-            Manifest manifest = ManifestLoader.Load(RepoLocator.FindManifest(commandLine.Repo, host));
+            Manifest manifest = ManifestLoader.Load(RepoLocator.FindManifest(commandLine.Repo, host), host.Os);
             RequireKnownModules(manifest, commandLine.Arguments);
             using FileStream? stateLock = commandLine.Verb == "plan" ? null : StateLock.Acquire(host.StateDirectory);
             State state = State.Load(manifest.RepoRoot, host);

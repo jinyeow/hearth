@@ -9,7 +9,7 @@ public static class Links
         string? above = LinkedFoldersAbove(placement.TargetRoot, home, os).LastOrDefault();
         if (above is not null)
         {
-            if (!IsUnder(placement.TargetRoot, home, os))
+            if (!PathComparison.IsWithin(placement.TargetRoot, home, os))
             {
                 throw new HearthException($"{placement.TargetPath}: the folder {above} is a link outside the home folder, so hearth does not replace it. Replace the link with a real folder, or change the target.");
             }
@@ -105,7 +105,7 @@ public static class Links
             yield break;
         }
 
-        string bound = IsUnder(path, home, os) ? Path.TrimEndingDirectorySeparator(home) : Path.GetPathRoot(path)!;
+        string bound = PathComparison.IsWithin(path, home, os) ? Path.TrimEndingDirectorySeparator(home) : Path.GetPathRoot(path)!;
         for (DirectoryInfo? folder = Directory.GetParent(path);
             folder is not null && !string.Equals(Path.TrimEndingDirectorySeparator(folder.FullName), Path.TrimEndingDirectorySeparator(bound), comparison);
             folder = folder.Parent)
@@ -115,11 +115,6 @@ public static class Links
                 yield return folder.FullName;
             }
         }
-    }
-
-    private static bool IsUnder(string path, string home, HostOs os)
-    {
-        return path.StartsWith(Path.TrimEndingDirectorySeparator(home) + Path.DirectorySeparatorChar, PathComparison.For(os));
     }
 
     private static bool IsLink(string path)
