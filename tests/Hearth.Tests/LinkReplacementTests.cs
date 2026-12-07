@@ -56,8 +56,7 @@ public class LinkReplacementTests
         }
         finally
         {
-            ClearReadOnly(nvimTarget);
-            ClearReadOnly(linkTarget);
+            RemoveLeftoverJunction(nvimTarget);
         }
     }
 
@@ -392,11 +391,13 @@ public class LinkReplacementTests
         sandbox.AssertNoLinks();
     }
 
-    private static void ClearReadOnly(string path)
+    private static void RemoveLeftoverJunction(string path)
     {
-        if (Directory.Exists(path))
+        DirectoryInfo folder = new(path);
+        if (folder.Exists && folder.LinkTarget is not null)
         {
-            File.SetAttributes(path, File.GetAttributes(path) & ~FileAttributes.ReadOnly);
+            folder.Attributes &= ~FileAttributes.ReadOnly;
+            folder.Delete();
         }
     }
 
