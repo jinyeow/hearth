@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Runs the Linux install block from a README against a published release.
+# Runs the Linux install blocks from a README against a published release, without the optional attestation check.
 # Usage: Test-ReadmeLinuxInstall.sh <README.md> <version>
 set -euo pipefail
 
@@ -8,9 +8,15 @@ version=$2
 work=$(mktemp -d)
 trap 'rm -rf "$work"' EXIT
 
-awk '/^### Linux/{linux=1} linux && /^```bash/{block=1; next} block && /^```/{exit} block' "$readme" > "$work/block.sh"
+awk '
+  linux && /^##? / {exit}
+  /^### Linux/ {linux=1; next}
+  linux && /^```bash/ {block=1; text=""; next}
+  block && /^```/ {block=0; if (text !~ /gh attestation/) printf "%s", text; next}
+  block {text = text $0 "\n"}
+' "$readme" > "$work/block.sh"
 if ! grep -q '^version=' "$work/block.sh"; then
-  echo "::error::$readme has no 'version=' line in its first Linux bash block."
+  echo "::error::$readme has no 'version=' line in its Linux bash blocks."
   exit 1
 fi
 sed -i "s/^version=.*/version=$version/" "$work/block.sh"

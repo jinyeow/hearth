@@ -65,11 +65,24 @@ If you downloaded the zip in a browser, run `Unblock-File $zip` before you extra
 
 hearth needs the ICU library (`libicu`). Most distributions install it by default.
 
+Set `version` to the release you want, then download the archive and `SHA256SUMS`:
+
 ```bash
 version=0.1.0
 base=https://github.com/jinyeow/hearth/releases/download/v$version
 curl -fsSLO "$base/hearth-$version-linux-x64.tar.gz"
 curl -fsSLO "$base/SHA256SUMS"
+```
+
+Optionally, check that the hearth release workflow built the archive from the release tag. This needs the [GitHub CLI](https://cli.github.com), signed in with `gh auth login`:
+
+```bash
+gh attestation verify "hearth-$version-linux-x64.tar.gz" --repo jinyeow/hearth --signer-workflow jinyeow/hearth/.github/workflows/release.yml --source-ref "refs/tags/v$version"
+```
+
+Check the archive against `SHA256SUMS`, then extract it to `~/.local/bin`. The chain stops when the checksums differ:
+
+```bash
 sha256sum --ignore-missing -c SHA256SUMS &&
   mkdir -p ~/.local/bin &&
   tar -xzf "hearth-$version-linux-x64.tar.gz" -C ~/.local/bin &&
@@ -77,12 +90,6 @@ sha256sum --ignore-missing -c SHA256SUMS &&
 ```
 
 If the shell cannot find `hearth`, add `~/.local/bin` to your `PATH`.
-
-Optionally, check that the hearth release workflow built the archive from the release tag. This needs the [GitHub CLI](https://cli.github.com), signed in with `gh auth login`:
-
-```bash
-gh attestation verify "hearth-$version-linux-x64.tar.gz" --repo jinyeow/hearth --signer-workflow jinyeow/hearth/.github/workflows/release.yml --source-ref "refs/tags/v$version"
-```
 
 ## Build
 
