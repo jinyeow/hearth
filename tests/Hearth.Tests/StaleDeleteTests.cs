@@ -35,7 +35,6 @@ public class StaleDeleteTests
     [Fact]
     public void Apply_WhenAStaleTargetIsADanglingLink_DeletesTheLinkAndDropsTheEntry()
     {
-        Assert.SkipUnless(OperatingSystem.IsLinux(), "This case uses a dangling Linux symlink.");
         using Sandbox sandbox = new();
         sandbox.ApplyStandardFixture();
         File.Delete(Path.Combine(sandbox.Repo, "nvim", "lua", "options.lua"));
@@ -59,7 +58,6 @@ public class StaleDeleteTests
     [Fact]
     public void Apply_WhenAStaleTargetIsAReadableLinkThroughALinkedFolder_ReportsConflictAndKeepsTheLink()
     {
-        Assert.SkipUnless(OperatingSystem.IsLinux(), "This case uses a relative Linux symlink.");
         using Sandbox sandbox = new();
         sandbox.ApplyStandardFixture();
         File.Delete(Path.Combine(sandbox.Repo, "nvim", "lua", "options.lua"));
