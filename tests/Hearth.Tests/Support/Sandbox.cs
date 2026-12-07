@@ -124,6 +124,11 @@ public sealed class Sandbox : IDisposable
         return Path.Combine(["~", .. parts]);
     }
 
+    public static string InJson(string path)
+    {
+        return JsonEncodedText.Encode(path).ToString();
+    }
+
     public RunResult Run(params string[] args)
     {
         using StringWriter output = new();
