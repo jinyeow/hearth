@@ -165,8 +165,11 @@ public class LinkReplacementTests
         Assert.Equal(1, sandbox.ReadStateEntryCount());
     }
 
-    [Fact]
-    public void Apply_WhenAFolderAboveTheTargetRootOutsideHomeIsALink_StopsAndNamesTheLink()
+    [Theory]
+    [InlineData("plan")]
+    [InlineData("import")]
+    [InlineData("apply", "--force")]
+    public void Run_WhenAFolderAboveTheTargetRootOutsideHomeIsALink_StopsAndNamesTheLink(params string[] command)
     {
         Assert.SkipUnless(OperatingSystem.IsLinux(), "This case uses Linux symlinks.");
         using Sandbox sandbox = new();
@@ -184,13 +187,74 @@ public class LinkReplacementTests
             """);
         Dictionary<string, byte[]> repoBefore = sandbox.SnapshotRepo();
 
-        RunResult apply = sandbox.Run("apply", "--force", "--repo", sandbox.Repo);
+        RunResult run = sandbox.Run([.. command, "--repo", sandbox.Repo]);
 
-        Assert.Equal(1, apply.ExitCode);
-        Assert.Contains($"the folder {linkedFolder} is a link outside the home folder", apply.Error, StringComparison.Ordinal);
+        Assert.Equal(1, run.ExitCode);
+        Assert.Contains($"the folder {linkedFolder} is a link outside the home folder", run.Error, StringComparison.Ordinal);
         Assert.Equal(Path.Combine(sandbox.Repo, "nvim"), new DirectoryInfo(linkedFolder).LinkTarget);
         Assert.Equal(repoBefore, sandbox.SnapshotRepo());
         Assert.False(File.Exists(Path.Combine(sandbox.State, "state.json")));
+    }
+
+    [Fact]
+    public void Apply_WhenTwoNestedLinkedFoldersSitAboveTheTargetRoot_ReplacesTheOuterLink()
+    {
+        Assert.SkipUnless(OperatingSystem.IsLinux(), "This case uses Linux symlinks.");
+        using Sandbox sandbox = new();
+        sandbox.WriteStandardFixture();
+        string realConfig = Path.Combine(sandbox.Root, "real-config");
+        string realNvim = Path.Combine(sandbox.Root, "real-nvim");
+        Directory.CreateDirectory(realConfig);
+        Directory.CreateDirectory(Path.Combine(realNvim, "lua"));
+        File.WriteAllText(Path.Combine(realNvim, "lua", "old.lua"), "-- old\n");
+        string configLink = Path.Combine(sandbox.Home, ".config");
+        Directory.CreateSymbolicLink(configLink, realConfig);
+        Directory.CreateSymbolicLink(Path.Combine(realConfig, "nvim"), realNvim);
+        sandbox.WriteManifest("""
+            {
+              "version": 1,
+              "modules": {
+                "neovim": [ { "source": "nvim/lua", "target": "{home}/.config/nvim/lua" } ],
+              },
+            }
+            """);
+        Dictionary<string, byte[]> repoBefore = sandbox.SnapshotRepo();
+
+        RunResult apply = sandbox.Run("apply", "--repo", sandbox.Repo);
+
+        Assert.Equal(string.Empty, apply.Error);
+        Assert.Equal(0, apply.ExitCode);
+        Assert.Null(new DirectoryInfo(configLink).LinkTarget);
+        Assert.Equal(realNvim, new DirectoryInfo(Path.Combine(realConfig, "nvim")).LinkTarget);
+        Assert.Equal(["old.lua"], Directory.EnumerateFiles(Path.Combine(realNvim, "lua")).Select(Path.GetFileName));
+        Assert.Equal(repoBefore, sandbox.SnapshotRepo());
+        Assert.Equal(File.ReadAllBytes(Path.Combine(sandbox.Repo, "nvim", "lua", "options.lua")), File.ReadAllBytes(Path.Combine(configLink, "nvim", "lua", "options.lua")));
+        sandbox.AssertNoLinks();
+    }
+
+    [Fact]
+    public void Apply_WhenAFolderAboveADirectoryPlacementInsideHomeIsALink_ReplacesTheLinkWithCopies()
+    {
+        Assert.SkipUnless(OperatingSystem.IsLinux(), "This case uses Linux symlinks.");
+        using Sandbox sandbox = new();
+        sandbox.WriteStandardFixture();
+        string realConfig = Path.Combine(sandbox.Root, "real-config");
+        Directory.CreateDirectory(Path.Combine(realConfig, "nvim"));
+        File.WriteAllText(Path.Combine(realConfig, "nvim", "init.lua"), "-- old\n");
+        string configLink = Path.Combine(sandbox.Home, ".config");
+        Directory.CreateSymbolicLink(configLink, realConfig);
+        Dictionary<string, byte[]> repoBefore = sandbox.SnapshotRepo();
+
+        RunResult plan = sandbox.Run("plan", "--repo", sandbox.Repo);
+        RunResult apply = sandbox.Run("apply", "--repo", sandbox.Repo);
+
+        Assert.Equal(
+            "Plan: 1 to add, 3 to modify, 0 to delete, 0 unmanaged, 0 drift, 0 conflict, 0 unchanged.",
+            Sandbox.LastLine(plan.Output));
+        Assert.Equal(0, apply.ExitCode);
+        Assert.Null(new DirectoryInfo(configLink).LinkTarget);
+        Assert.Equal("-- old\n", File.ReadAllText(Path.Combine(realConfig, "nvim", "init.lua")));
+        AssertCopies(sandbox, repoBefore);
     }
 
     [Fact]
