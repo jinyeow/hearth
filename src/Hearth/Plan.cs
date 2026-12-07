@@ -53,7 +53,7 @@ public sealed record Plan(IReadOnlyList<PlanEntry> Entries)
 
     private static PlanAction ClassifyStale(StateEntry stale)
     {
-        return File.Exists(stale.Target) && ContentHash.OfFile(stale.Target) != stale.Sha256
+        return Links.IsReadableFile(stale.Target) && ContentHash.OfFile(stale.Target) != stale.Sha256
             ? PlanAction.Conflict
             : PlanAction.Delete;
     }

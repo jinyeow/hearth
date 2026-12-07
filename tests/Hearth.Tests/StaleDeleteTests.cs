@@ -33,6 +33,30 @@ public class StaleDeleteTests
     }
 
     [Fact]
+    public void Apply_WhenAStaleTargetIsADanglingLink_DeletesTheLinkAndDropsTheEntry()
+    {
+        Assert.SkipUnless(OperatingSystem.IsLinux(), "This case uses a dangling Linux symlink.");
+        using Sandbox sandbox = new();
+        sandbox.ApplyStandardFixture();
+        File.Delete(Path.Combine(sandbox.Repo, "nvim", "lua", "options.lua"));
+        string target = Path.Combine(sandbox.Home, ".config", "nvim", "lua", "options.lua");
+        File.Delete(target);
+        File.CreateSymbolicLink(target, Path.Combine(sandbox.Root, "missing.lua"));
+
+        RunResult plan = sandbox.Run("plan", "--repo", sandbox.Repo);
+        RunResult apply = sandbox.Run("apply", "--repo", sandbox.Repo);
+
+        Assert.Equal(string.Empty, plan.Error);
+        Assert.Equal(
+            "Plan: 0 to add, 0 to modify, 1 to delete, 0 unmanaged, 0 drift, 0 conflict, 3 unchanged.",
+            Sandbox.LastLine(plan.Output));
+        Assert.Equal(string.Empty, apply.Error);
+        Assert.Equal(0, apply.ExitCode);
+        Assert.False(Path.Exists(target) || new FileInfo(target).LinkTarget is not null);
+        Assert.Equal(3, sandbox.ReadStateEntryCount());
+    }
+
+    [Fact]
     public void Apply_AfterSourceFileRemovedAndTargetEdited_ReportsConflictAndKeepsTarget()
     {
         using Sandbox sandbox = new();

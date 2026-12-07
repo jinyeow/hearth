@@ -68,6 +68,17 @@ public static class Links
         }
     }
 
+    public static bool IsReadableFile(string path)
+    {
+        if (!File.Exists(path))
+        {
+            return false;
+        }
+
+        FileInfo file = new(path);
+        return file.LinkTarget is null || file.ResolveLinkTarget(returnFinalTarget: true) is { Exists: true };
+    }
+
     private static IEnumerable<string> LinkedFoldersAbove(string path, string home, HostOs os)
     {
         StringComparison comparison = PathComparison.For(os);
