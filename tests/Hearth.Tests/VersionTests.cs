@@ -20,6 +20,7 @@ public class VersionTests
     [InlineData("plan", "--version")]
     [InlineData("--version", "plan")]
     [InlineData("--version", "--repo", ".")]
+    [InlineData("plan", "--repo", ".", "--version")]
     public void Run_WithVersionAndOtherArguments_FailsWithUsageError(params string[] args)
     {
         using Sandbox sandbox = new();
