@@ -33,13 +33,21 @@ Optionally, check that the hearth release workflow built the zip. This needs the
 gh attestation verify $zip --repo jinyeow/hearth --signer-workflow jinyeow/hearth/.github/workflows/release.yml
 ```
 
-Extract it to `%LOCALAPPDATA%\Programs\hearth` and add that folder to your user PATH:
+Extract it to `%LOCALAPPDATA%\Programs\hearth` and add that folder to your user PATH. The script reads and writes the raw registry value, so entries such as `%USERPROFILE%\bin` stay unexpanded. It then tells Windows that the environment changed:
 
 ```powershell
 $folder = Join-Path $env:LOCALAPPDATA 'Programs\hearth'
 Expand-Archive $zip -DestinationPath $folder -Force
-$userPath = [Environment]::GetEnvironmentVariable('Path', 'User')
-if (($userPath -split ';') -notcontains $folder) { [Environment]::SetEnvironmentVariable('Path', "$userPath;$folder", 'User') }
+$key = [Microsoft.Win32.Registry]::CurrentUser.OpenSubKey('Environment', $true)
+$userPath = $key.GetValue('Path', '', 'DoNotExpandEnvironmentNames')
+if (($userPath -split ';') -notcontains $folder)
+{
+    $key.SetValue('Path', "$userPath;$folder", 'ExpandString')
+    Add-Type -Namespace Win32 -Name Environment -MemberDefinition '[DllImport("user32.dll", CharSet = CharSet.Unicode)] public static extern IntPtr SendMessageTimeout(IntPtr hWnd, uint msg, UIntPtr wParam, string lParam, uint flags, uint timeout, out UIntPtr result);'
+    $result = [UIntPtr]::Zero
+    [void][Win32.Environment]::SendMessageTimeout([IntPtr]0xffff, 0x1A, [UIntPtr]::Zero, 'Environment', 2, 5000, [ref]$result)
+}
+$key.Close()
 ```
 
 Open a new terminal and run:
