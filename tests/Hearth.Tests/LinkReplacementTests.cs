@@ -40,10 +40,11 @@ public class LinkReplacementTests
         CreateJunction(nvimTarget, linkTarget);
         try
         {
+            File.SetAttributes(linkTarget, File.GetAttributes(linkTarget) | FileAttributes.ReadOnly);
             File.SetAttributes(nvimTarget, File.GetAttributes(nvimTarget) | FileAttributes.ReadOnly);
             FileAttributes linkTargetBefore = File.GetAttributes(linkTarget);
             Assert.True(File.GetAttributes(nvimTarget).HasFlag(FileAttributes.ReadOnly), $"junction attributes: {File.GetAttributes(nvimTarget)}");
-            Assert.False(linkTargetBefore.HasFlag(FileAttributes.ReadOnly), $"junction target attributes: {linkTargetBefore}");
+            Assert.True(linkTargetBefore.HasFlag(FileAttributes.ReadOnly), $"junction target attributes: {linkTargetBefore}");
             Dictionary<string, byte[]> repoBefore = sandbox.SnapshotRepo();
 
             RunResult apply = sandbox.Run("apply", "--repo", sandbox.Repo);
@@ -57,6 +58,7 @@ public class LinkReplacementTests
         finally
         {
             RemoveLeftoverJunction(nvimTarget);
+            File.SetAttributes(linkTarget, File.GetAttributes(linkTarget) & ~FileAttributes.ReadOnly);
         }
     }
 
