@@ -127,6 +127,9 @@ jobs:
       VERSION: ${{ needs.tag.outputs.version }}
       TAG: ${{ github.ref_name }}
     steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
       - name: Install curl, ICU and the GitHub CLI
         run: |
           apt-get update
@@ -165,3 +168,5 @@ jobs:
             echo "::error::Expected 'hearth $VERSION', got '$actual'."
             exit 1
           fi
+      - name: Run the README Linux install
+        run: bash tests/Install/Test-ReadmeLinuxInstall.sh README.md "$VERSION"
