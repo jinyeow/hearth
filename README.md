@@ -55,8 +55,8 @@ curl -fsSLO "$base/hearth-$version-linux-x64.tar.gz"
 curl -fsSLO "$base/SHA256SUMS"
 sha256sum --ignore-missing -c SHA256SUMS &&
   mkdir -p ~/.local/bin &&
-  tar -xzf "hearth-$version-linux-x64.tar.gz" -C ~/.local/bin
-hearth --version
+  tar -xzf "hearth-$version-linux-x64.tar.gz" -C ~/.local/bin &&
+  hearth --version
 ```
 
 If the shell cannot find `hearth`, add `~/.local/bin` to your `PATH`.
