@@ -28,6 +28,32 @@ public class LinkReplacementTests
     }
 
     [Fact]
+    [Trait("AC", "AC10")]
+    public void Apply_OverAReadOnlyWindowsJunction_ReplacesItAndLeavesTheTargetAttributes()
+    {
+        Assert.SkipUnless(OperatingSystem.IsWindows(), "Junctions exist only on Windows.");
+        using Sandbox sandbox = new();
+        sandbox.WriteStandardFixture();
+        string nvimTarget = Path.Combine(sandbox.Home, ".config", "nvim");
+        string linkTarget = Path.Combine(sandbox.Repo, "nvim");
+        Directory.CreateDirectory(Path.GetDirectoryName(nvimTarget)!);
+        CreateJunction(nvimTarget, linkTarget);
+        File.SetAttributes(nvimTarget, File.GetAttributes(nvimTarget) | FileAttributes.ReadOnly);
+        FileAttributes linkTargetBefore = File.GetAttributes(linkTarget);
+        Assert.True(File.GetAttributes(nvimTarget).HasFlag(FileAttributes.ReadOnly));
+        Assert.False(linkTargetBefore.HasFlag(FileAttributes.ReadOnly));
+        Dictionary<string, byte[]> repoBefore = sandbox.SnapshotRepo();
+
+        RunResult apply = sandbox.Run("apply", "--repo", sandbox.Repo);
+
+        Assert.Equal(string.Empty, apply.Error);
+        Assert.Equal(0, apply.ExitCode);
+        Assert.False(new DirectoryInfo(nvimTarget).Attributes.HasFlag(FileAttributes.ReparsePoint));
+        Assert.Equal(linkTargetBefore, File.GetAttributes(linkTarget));
+        AssertCopies(sandbox, repoBefore);
+    }
+
+    [Fact]
     [Trait("AC", "AC11")]
     public void ImportThenApply_OverLinuxSymlinks_ReplacesThemWithCopies()
     {
