@@ -162,6 +162,23 @@ public class CaptureTests
     }
 
     [Fact]
+    [Trait("AC", "Capture-AC5")]
+    public void Capture_WithForceAndAConflictWhosePlacementWasRemoved_LeavesTheRepoAlone()
+    {
+        using Sandbox sandbox = new();
+        sandbox.ApplyStandardFixture();
+        File.Delete(Path.Combine(sandbox.Repo, "nvim", "lua", "keymaps.lua"));
+        File.WriteAllText(Path.Combine(sandbox.Home, ".config", "nvim", "lua", "keymaps.lua"), "-- edited after removal\n");
+        Dictionary<string, byte[]> repoBefore = sandbox.SnapshotRepo();
+
+        RunResult capture = sandbox.Run("capture", "--force", "--repo", sandbox.Repo);
+
+        Assert.Equal(0, capture.ExitCode);
+        Assert.Equal("Capture: 0 captured.\n", capture.Output.ReplaceLineEndings("\n"));
+        Assert.Equal(repoBefore, sandbox.SnapshotRepo());
+    }
+
+    [Fact]
     [Trait("AC", "Capture-AC7")]
     public void Capture_WithNoDrift_LeavesEveryOtherPlanEntryAlone()
     {
