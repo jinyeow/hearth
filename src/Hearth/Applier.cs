@@ -67,7 +67,7 @@ public static class Applier
             byte[] content = File.ReadAllBytes(placement.TargetPath);
             string hash = ContentHash.Of(content);
             StoreContent(hash, content, host);
-            TargetWriter.Write(placement.SourcePath, content, TargetWriter.ModeOf(placement.TargetPath));
+            TargetWriter.Write(Links.RealPath(placement.SourcePath), content, TargetWriter.ModeOf(placement.TargetPath));
             StateEntry recorded = Record(placement, manifest, hash);
             current = current.With(recorded, host.Os);
             current.Save(host);

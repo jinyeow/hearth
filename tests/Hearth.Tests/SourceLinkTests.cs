@@ -164,6 +164,26 @@ public class SourceLinkTests
     }
 
     [Fact]
+    public void Capture_WithSourceLinkedInsideTheRepo_WritesTheLinkedFileAndKeepsTheLink()
+    {
+        using Sandbox sandbox = new();
+        sandbox.WriteRepoFile("git/gitignore", "*.log\n");
+        string alias = Path.Combine(sandbox.Repo, "git", "alias");
+        File.CreateSymbolicLink(alias, "gitignore");
+        sandbox.WriteManifest("""
+            { "version": 1, "modules": { "git": [ { "source": "git/alias", "target": "{home}/.gitignore" } ] } }
+            """);
+        Assert.Equal(0, sandbox.Run("apply", "--repo", sandbox.Repo).ExitCode);
+        File.WriteAllText(Path.Combine(sandbox.Home, ".gitignore"), "*.log\n*.bak\n");
+
+        RunResult result = sandbox.Run("capture", "--repo", sandbox.Repo);
+
+        Assert.Equal(0, result.ExitCode);
+        Assert.Equal("gitignore", new FileInfo(alias).LinkTarget);
+        Assert.Equal("*.log\n*.bak\n", File.ReadAllText(Path.Combine(sandbox.Repo, "git", "gitignore")));
+    }
+
+    [Fact]
     public void Apply_WithSubfolderOfAFolderSourceLinkedInsideTheRepo_CopiesItsFiles()
     {
         using Sandbox sandbox = new();
