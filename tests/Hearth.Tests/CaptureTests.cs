@@ -127,6 +127,36 @@ public class CaptureTests
         Assert.Equal(stateBefore, File.ReadAllBytes(Path.Combine(sandbox.State, "state.json")));
     }
 
+    [Theory]
+    [Trait("AC", "Capture-AC5")]
+    [Trait("AC", "Capture-AC10")]
+    [InlineData("--force")]
+    [InlineData("-f")]
+    public void Capture_WithForceAndAConflict_MakesThisMachineWin(string force)
+    {
+        using Sandbox sandbox = new();
+        sandbox.ApplyStandardFixture();
+        File.WriteAllText(Path.Combine(sandbox.Repo, "git", "gitignore"), "*.log\n*.repo\n");
+        File.WriteAllText(Path.Combine(sandbox.Home, ".gitignore"), "*.log\n*.machine\n");
+        File.WriteAllText(Path.Combine(sandbox.Home, ".config", "nvim", "init.lua"), "-- edited\n");
+
+        RunResult capture = sandbox.Run("capture", force, "--repo", sandbox.Repo);
+        RunResult plan = sandbox.Run("plan", "--repo", sandbox.Repo);
+
+        string[] lines = capture.Output.ReplaceLineEndings("\n").TrimEnd('\n').Split('\n');
+        Assert.Equal(0, capture.ExitCode);
+        Assert.Equal(
+            [
+                $"captured {Sandbox.HomePath(".gitignore")} into git/gitignore (module git)",
+                $"captured {Sandbox.HomePath(".config", "nvim", "init.lua")} into nvim/init.lua (module neovim)",
+                "Capture: 2 captured.",
+            ],
+            lines);
+        Assert.Equal("*.log\n*.machine\n", File.ReadAllText(Path.Combine(sandbox.Repo, "git", "gitignore")));
+        Assert.Equal("-- edited\n", File.ReadAllText(Path.Combine(sandbox.Repo, "nvim", "init.lua")));
+        Assert.Equal(0, plan.ExitCode);
+    }
+
     [Fact]
     [Trait("AC", "Capture-AC7")]
     public void Capture_WithNoDrift_LeavesEveryOtherPlanEntryAlone()

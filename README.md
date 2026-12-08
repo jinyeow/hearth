@@ -138,7 +138,7 @@ Put a `hearth.jsonc` at the root of the dotfiles repo. Comments and trailing com
 hearth plan   [module...] [--repo <path>]
 hearth apply  [module...] [--repo <path>] [--force|-f] [--backup]
 hearth import [module...] [--repo <path>]
-hearth capture [module...] [--repo <path>]
+hearth capture [module...] [--repo <path>] [--force|-f]
 hearth --version
 ```
 
@@ -146,7 +146,7 @@ hearth --version
 - `apply` writes the plan. It stops before any write when a Conflict exists. It skips a target that exists but is not in the State.
 - `import` records the current bytes of existing targets in the State, so the next `apply` can manage them. It writes no target.
 - `capture` copies each target that `plan` lists as drift back to its source in the repo, with the target's file mode on Linux, and records it in the State. It stops before any write when a Conflict exists. It never deletes a file in the repo. Review the result with `git diff` in the repo.
-- `--force` makes the repo win for Conflicts and for targets not in the State.
+- With `apply`, `--force` makes the repo win for Conflicts and for targets not in the State. With `capture`, `--force` makes this machine win for Conflicts.
 - `--backup` copies each target that `apply` replaces or deletes into a timestamped folder under the State folder.
 - No module names means every Module in the Manifest.
 - `--version` prints `hearth <version>`. It takes no other arguments.

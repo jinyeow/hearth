@@ -39,6 +39,13 @@ public sealed record Plan(IReadOnlyList<PlanEntry> Entries)
     public IReadOnlyList<PlanEntry> Replaced =>
         Entries.Where(entry => entry.Action is PlanAction.Modify or PlanAction.Delete).ToList();
 
+    public Plan MachineWins()
+    {
+        return new Plan(Entries.Select(entry => entry.Action == PlanAction.Conflict && !entry.Removed
+            ? entry with { Action = PlanAction.Drift }
+            : entry).ToList());
+    }
+
     public Plan RepoWins()
     {
         return new Plan(Entries.Select(entry => entry.Action is PlanAction.Unmanaged or PlanAction.Conflict

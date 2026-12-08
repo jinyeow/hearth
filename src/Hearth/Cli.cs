@@ -36,7 +36,7 @@ public static class Cli
             {
                 "plan" => RunPlan(plan, manifest, host),
                 "apply" => RunApply(plan, manifest, state, host, commandLine),
-                "capture" => RunCapture(plan, manifest, state, host),
+                "capture" => RunCapture(commandLine.Force ? plan.MachineWins() : plan, manifest, state, host),
                 _ => RunImport(plan, manifest, state, host),
             };
         }
