@@ -138,12 +138,14 @@ Put a `hearth.jsonc` at the root of the dotfiles repo. Comments and trailing com
 hearth plan   [module...] [--repo <path>]
 hearth apply  [module...] [--repo <path>] [--force|-f] [--backup]
 hearth import [module...] [--repo <path>]
+hearth capture [module...] [--repo <path>]
 hearth --version
 ```
 
 - `plan` shows what `apply` would do and changes nothing.
 - `apply` writes the plan. It stops before any write when a Conflict exists. It skips a target that exists but is not in the State.
 - `import` records the current bytes of existing targets in the State, so the next `apply` can manage them. It writes no target.
+- `capture` copies each target that `plan` lists as drift back to its source in the repo, with the target's file mode on Linux, and records it in the State. It stops before any write when a Conflict exists. It never deletes a file in the repo. Review the result with `git diff` in the repo.
 - `--force` makes the repo win for Conflicts and for targets not in the State.
 - `--backup` copies each target that `apply` replaces or deletes into a timestamped folder under the State folder.
 - No module names means every Module in the Manifest.
@@ -156,7 +158,7 @@ hearth finds the repo from `--repo`, then from `HEARTH_REPO`, then from the near
 | 0 | Success. Nothing is left to do, though Drift may be listed |
 | 1 | An error, such as an invalid Manifest, an unresolvable repo or an IO failure |
 | 2 | `plan` found changes to make |
-| 3 | A Conflict exists, or `apply` skipped a target not in the State |
+| 3 | A Conflict exists, or `apply` skipped a target not in the State. `capture` exits 3 only for a Conflict |
 
 ## State
 
@@ -172,7 +174,7 @@ Two environment variables move hearth into a sandbox, for example for tests. Eac
 
 On Linux, the State folder has mode `0700` and its files have mode `0600`. Each deployed target gets the mode of its source file.
 
-`apply` and `import` hold the file `hearth.lock` in the State folder while they run. A second `apply` or `import` that starts meanwhile exits 1 and changes nothing.
+`apply`, `import` and `capture` hold the file `hearth.lock` in the State folder while they run. A second `apply`, `import` or `capture` that starts meanwhile exits 1 and changes nothing.
 
 Before `apply` writes a target, it saves the State entry for that target in `pending.json` in the State folder. If a run stops after the write but before the State is saved, the next run records that entry when the target's bytes still match it.
 

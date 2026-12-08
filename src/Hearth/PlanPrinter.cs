@@ -10,26 +10,29 @@ public static class PlanPrinter
         output.WriteLine($"Repo:  {DisplayPath(manifest.RepoRoot, host)}  ({Path.GetFileName(manifest.Path)})");
         output.WriteLine($"State: {DisplayPath(host.StateDirectory, host)}");
         output.WriteLine();
-        List<PlanEntry> listed = plan.Entries.Where(entry => entry.Action != PlanAction.Unchanged).ToList();
-        int targetWidth = listed.Select(entry => DisplayPath(entry.Placement.TargetPath, host).Length).DefaultIfEmpty(0).Max() + 2;
-        foreach (IGrouping<string, PlanEntry> module in listed.GroupBy(entry => entry.Placement.Module))
-        {
-            output.WriteLine(module.Key);
-            foreach (PlanEntry entry in module)
-            {
-                string target = DisplayPath(entry.Placement.TargetPath, host);
-                string? note = Note(entry);
-                output.WriteLine(note is null
-                    ? $"  {Label(entry.Action).PadRight(ActionWidth)}{target}"
-                    : $"  {Label(entry.Action).PadRight(ActionWidth)}{target.PadRight(targetWidth)}{note}");
-            }
-        }
-
+        WriteEntries(plan.Entries.Where(entry => entry.Action != PlanAction.Unchanged).ToList(), host);
         output.WriteLine();
         output.WriteLine($"Plan: {plan.Count(PlanAction.Add)} to add, {plan.Count(PlanAction.Modify)} to modify, {plan.Count(PlanAction.Delete)} to delete, {plan.Count(PlanAction.Unmanaged)} unmanaged, {plan.Count(PlanAction.Drift)} drift, {plan.Count(PlanAction.Conflict)} conflict, {plan.Count(PlanAction.Unchanged)} unchanged.");
         if (plan.HasConflict)
         {
             output.WriteLine($"Apply is blocked by {plan.Count(PlanAction.Conflict)} conflict. `hearth apply --force` makes the repo win.");
+        }
+    }
+
+    public static void WriteEntries(IReadOnlyList<PlanEntry> listed, HostEnvironment host)
+    {
+        int targetWidth = listed.Select(entry => DisplayPath(entry.Placement.TargetPath, host).Length).DefaultIfEmpty(0).Max() + 2;
+        foreach (IGrouping<string, PlanEntry> module in listed.GroupBy(entry => entry.Placement.Module))
+        {
+            host.Output.WriteLine(module.Key);
+            foreach (PlanEntry entry in module)
+            {
+                string target = DisplayPath(entry.Placement.TargetPath, host);
+                string? note = Note(entry);
+                host.Output.WriteLine(note is null
+                    ? $"  {Label(entry.Action).PadRight(ActionWidth)}{target}"
+                    : $"  {Label(entry.Action).PadRight(ActionWidth)}{target.PadRight(targetWidth)}{note}");
+            }
         }
     }
 

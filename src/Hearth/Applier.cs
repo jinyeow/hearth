@@ -57,6 +57,26 @@ public static class Applier
         return imported;
     }
 
+    public static IReadOnlyList<StateEntry> Capture(Plan plan, Manifest manifest, State state, HostEnvironment host)
+    {
+        State current = RecordUnchanged(plan, manifest, state, host);
+        List<StateEntry> captured = [];
+        foreach (PlanEntry entry in plan.Entries.Where(entry => entry.Action == PlanAction.Drift))
+        {
+            Placement placement = entry.Placement;
+            byte[] content = File.ReadAllBytes(placement.TargetPath);
+            string hash = ContentHash.Of(content);
+            StoreContent(hash, content, host);
+            TargetWriter.Write(placement.SourcePath, content, TargetWriter.ModeOf(placement.TargetPath));
+            StateEntry recorded = Record(placement, manifest, hash);
+            current = current.With(recorded, host.Os);
+            current.Save(host);
+            captured.Add(recorded);
+        }
+
+        return captured;
+    }
+
     public static void BackUp(IEnumerable<PlanEntry> entries, HostEnvironment host)
     {
         string backupFolder = Path.Combine(
