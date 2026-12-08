@@ -76,16 +76,19 @@ public sealed record Plan(IReadOnlyList<PlanEntry> Entries)
             return PlanAction.Unmanaged;
         }
 
-        bool sourceChanged = ContentHash.OfFile(placement.SourcePath) != recorded.Sha256;
-        bool targetChanged = ContentHash.OfFile(placement.TargetPath) != recorded.Sha256;
-        return (sourceChanged, targetChanged) switch
+        string sourceHash = ContentHash.OfFile(placement.SourcePath);
+        string targetHash = ContentHash.OfFile(placement.TargetPath);
+        bool sameMode = TargetWriter.ModeOf(placement.SourcePath) == TargetWriter.ModeOf(placement.TargetPath);
+        if (sourceHash == targetHash)
         {
-            (false, false) => TargetWriter.ModeOf(placement.SourcePath) == TargetWriter.ModeOf(placement.TargetPath)
-                ? PlanAction.Unchanged
-                : PlanAction.Modify,
+            return sameMode ? PlanAction.Unchanged : PlanAction.Modify;
+        }
+
+        return (sourceHash != recorded.Sha256, targetHash != recorded.Sha256) switch
+        {
             (true, false) => PlanAction.Modify,
             (false, true) => PlanAction.Drift,
-            (true, true) => PlanAction.Conflict,
+            _ => PlanAction.Conflict,
         };
     }
 }
