@@ -10,6 +10,8 @@ public class CaptureTests
 
     private const string SharedHash = "cd626bd30aa3875cc7c01d50050e4f88e84d4691457209871f27494ffd5f4ab4";
 
+    private const string EditedHash = "0f1940279fd6c4e0f712112cd5e3be8a14c3187bcc2a99217e4d51e46827da7a";
+
     [Fact]
     [Trait("AC", "Capture-AC1")]
     public void Capture_WithADriftedTarget_CopiesItToTheSource()
@@ -28,6 +30,8 @@ public class CaptureTests
             $"captured {Sandbox.HomePath(".config", "nvim", "init.lua")} into nvim/init.lua (module neovim)\nCapture: 1 captured.\n",
             capture.Output.ReplaceLineEndings("\n"));
         Assert.Equal("require('edited')\n", File.ReadAllText(source));
+        Assert.Equal(EditedHash, RecordedHash(sandbox, target));
+        Assert.Equal("require('edited')\n", File.ReadAllText(Path.Combine(sandbox.State, "content", EditedHash)));
         Assert.Equal(0, plan.ExitCode);
         Assert.Equal(
             "Plan: 0 to add, 0 to modify, 0 to delete, 0 unmanaged, 0 drift, 0 conflict, 4 unchanged.",
