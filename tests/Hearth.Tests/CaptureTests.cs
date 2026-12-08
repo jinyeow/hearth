@@ -211,6 +211,51 @@ public class CaptureTests
         Assert.Equal(homeBefore, SnapshotHome(sandbox));
     }
 
+    [Theory]
+    [Trait("AC", "Capture-AC11")]
+    [InlineData("git/gitignore", false)]
+    [InlineData("git/alias", false)]
+    [InlineData("git/gitignore", true)]
+    public void Capture_WithTwoTargetsHoldingDifferentContentForOneRepoFile_StopsBeforeAnyWrite(string secondSource, bool force)
+    {
+        using Sandbox sandbox = new();
+        WriteTwoTargetsForOneRepoFile(sandbox, secondSource);
+        File.WriteAllText(Path.Combine(sandbox.Home, ".a"), "*.log\n*.a\n");
+        File.WriteAllText(Path.Combine(sandbox.Home, ".b"), "*.log\n*.b\n");
+        Dictionary<string, byte[]> repoBefore = sandbox.SnapshotRepo();
+        Dictionary<string, byte[]> homeBefore = SnapshotHome(sandbox);
+        byte[] stateBefore = File.ReadAllBytes(Path.Combine(sandbox.State, "state.json"));
+
+        RunResult capture = force
+            ? sandbox.Run("capture", "--force", "--repo", sandbox.Repo)
+            : sandbox.Run("capture", "--repo", sandbox.Repo);
+
+        Assert.Equal(3, capture.ExitCode);
+        Assert.Equal(
+            $"Capture is blocked: {Sandbox.HomePath(".a")} and {Sandbox.HomePath(".b")} hold different content for git/gitignore.",
+            Sandbox.LastLine(capture.Output));
+        Assert.Equal(repoBefore, sandbox.SnapshotRepo());
+        Assert.Equal(homeBefore, SnapshotHome(sandbox));
+        Assert.Equal(stateBefore, File.ReadAllBytes(Path.Combine(sandbox.State, "state.json")));
+    }
+
+    [Fact]
+    [Trait("AC", "Capture-AC11")]
+    public void Capture_WithTwoTargetsHoldingTheSameContentForOneRepoFile_CapturesIt()
+    {
+        using Sandbox sandbox = new();
+        WriteTwoTargetsForOneRepoFile(sandbox, "git/alias");
+        File.WriteAllText(Path.Combine(sandbox.Home, ".a"), "*.log\n*.both\n");
+        File.WriteAllText(Path.Combine(sandbox.Home, ".b"), "*.log\n*.both\n");
+
+        RunResult capture = sandbox.Run("capture", "--repo", sandbox.Repo);
+
+        Assert.Equal(0, capture.ExitCode);
+        Assert.Equal("Capture: 2 captured.", Sandbox.LastLine(capture.Output));
+        Assert.Equal("*.log\n*.both\n", File.ReadAllText(Path.Combine(sandbox.Repo, "git", "gitignore")));
+        Assert.Equal("gitignore", new FileInfo(Path.Combine(sandbox.Repo, "git", "alias")).LinkTarget);
+    }
+
     [Fact]
     [Trait("AC", "Capture-AC9")]
     public void Capture_WhileAnotherRunHoldsTheStateLock_FailsAndWritesNothing()
@@ -292,6 +337,18 @@ public class CaptureTests
         File.WriteAllText(source, SharedContent);
         File.WriteAllText(target, SharedContent);
         return (source, target);
+    }
+
+    private static void WriteTwoTargetsForOneRepoFile(Sandbox sandbox, string secondSource)
+    {
+        sandbox.WriteRepoFile("git/gitignore", "*.log\n");
+        File.CreateSymbolicLink(Path.Combine(sandbox.Repo, "git", "alias"), "gitignore");
+        sandbox.WriteManifest($$"""
+            { "version": 1, "modules": { "git": [
+              { "source": "git/gitignore", "target": "{home}/.a" },
+              { "source": "{{secondSource}}", "target": "{home}/.b" } ] } }
+            """);
+        Assert.Equal(0, sandbox.Run("apply", "--repo", sandbox.Repo).ExitCode);
     }
 
     private static Dictionary<string, byte[]> SnapshotHome(Sandbox sandbox)

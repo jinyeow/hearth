@@ -114,6 +114,21 @@ public static class Cli
             return 3;
         }
 
+        IReadOnlyList<(string RepoFile, IReadOnlyList<PlanEntry> Entries)> disagreeing = plan.DriftDisagreeingOnARepoFile(host.Os);
+        if (disagreeing.Count > 0)
+        {
+            string realRepoRoot = Links.RealPath(manifest.RepoRoot);
+            foreach ((string repoFile, IReadOnlyList<PlanEntry> entries) in disagreeing)
+            {
+                List<string> targets = entries.Select(entry => PlanPrinter.DisplayPath(entry.Placement.TargetPath, host)).ToList();
+                string named = $"{string.Join(", ", targets[..^1])} and {targets[^1]}";
+                string relative = Path.GetRelativePath(realRepoRoot, repoFile).Replace('\\', '/');
+                host.Output.WriteLine($"Capture is blocked: {named} hold different content for {relative}.");
+            }
+
+            return 3;
+        }
+
         IReadOnlyList<StateEntry> captured = Applier.Capture(plan, manifest, state, host);
         foreach (StateEntry entry in captured)
         {

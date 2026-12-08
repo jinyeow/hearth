@@ -46,6 +46,17 @@ public sealed record Plan(IReadOnlyList<PlanEntry> Entries)
             : entry).ToList());
     }
 
+    public IReadOnlyList<(string RepoFile, IReadOnlyList<PlanEntry> Entries)> DriftDisagreeingOnARepoFile(HostOs os)
+    {
+        StringComparer comparer = os == HostOs.Windows ? StringComparer.OrdinalIgnoreCase : StringComparer.Ordinal;
+        return Entries
+            .Where(entry => entry.Action == PlanAction.Drift)
+            .GroupBy(entry => Links.RealPath(entry.Placement.SourcePath), comparer)
+            .Where(group => group.Select(entry => ContentHash.OfFile(entry.Placement.TargetPath)).Distinct().Count() > 1)
+            .Select(group => (group.Key, (IReadOnlyList<PlanEntry>)group.ToList()))
+            .ToList();
+    }
+
     public Plan RepoWins()
     {
         return new Plan(Entries.Select(entry => entry.Action is PlanAction.Unmanaged or PlanAction.Conflict
