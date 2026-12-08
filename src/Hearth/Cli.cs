@@ -4,7 +4,7 @@ namespace Hearth;
 
 public static class Cli
 {
-    private static readonly string[] Verbs = ["plan", "apply", "import"];
+    private static readonly string[] Verbs = ["plan", "apply", "import", "capture"];
 
     public static int Run(string[] args, HostEnvironment host)
     {
@@ -36,6 +36,7 @@ public static class Cli
             {
                 "plan" => RunPlan(plan, manifest, host),
                 "apply" => RunApply(plan, manifest, state, host, commandLine),
+                "capture" => RunCapture(commandLine.Force ? plan.MachineWins() : plan, manifest, state, host),
                 _ => RunImport(plan, manifest, state, host),
             };
         }
@@ -100,6 +101,41 @@ public static class Cli
         }
 
         host.Output.WriteLine($"Import: {imported.Count} imported.");
+        return 0;
+    }
+
+    private static int RunCapture(Plan plan, Manifest manifest, State state, HostEnvironment host)
+    {
+        List<PlanEntry> conflicts = plan.Entries.Where(entry => entry.Action == PlanAction.Conflict && !entry.Removed).ToList();
+        if (conflicts.Count > 0)
+        {
+            PlanPrinter.WriteEntries(conflicts, host);
+            host.Output.WriteLine($"Capture is blocked by {conflicts.Count} conflict. `hearth capture --force` makes this machine win.");
+            return 3;
+        }
+
+        IReadOnlyList<(string RepoFile, IReadOnlyList<PlanEntry> Entries)> disagreeing = plan.DriftDisagreeingOnARepoFile(host.Os);
+        if (disagreeing.Count > 0)
+        {
+            string realRepoRoot = Links.RealPath(manifest.RepoRoot);
+            foreach ((string repoFile, IReadOnlyList<PlanEntry> entries) in disagreeing)
+            {
+                List<string> targets = entries.Select(entry => PlanPrinter.DisplayPath(entry.Placement.TargetPath, host)).ToList();
+                string named = $"{string.Join(", ", targets[..^1])} and {targets[^1]}";
+                string relative = Path.GetRelativePath(realRepoRoot, repoFile).Replace('\\', '/');
+                host.Output.WriteLine($"Capture is blocked: {named} hold different content for {relative}.");
+            }
+
+            return 3;
+        }
+
+        IReadOnlyList<StateEntry> captured = Applier.Capture(plan, manifest, state, host);
+        foreach (StateEntry entry in captured)
+        {
+            host.Output.WriteLine($"captured {PlanPrinter.DisplayPath(entry.Target, host)} into {entry.Source} (module {entry.Module})");
+        }
+
+        host.Output.WriteLine($"Capture: {captured.Count} captured.");
         return 0;
     }
 }

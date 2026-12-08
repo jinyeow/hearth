@@ -39,6 +39,24 @@ public sealed record Plan(IReadOnlyList<PlanEntry> Entries)
     public IReadOnlyList<PlanEntry> Replaced =>
         Entries.Where(entry => entry.Action is PlanAction.Modify or PlanAction.Delete).ToList();
 
+    public Plan MachineWins()
+    {
+        return new Plan(Entries.Select(entry => entry.Action == PlanAction.Conflict && !entry.Removed
+            ? entry with { Action = PlanAction.Drift }
+            : entry).ToList());
+    }
+
+    public IReadOnlyList<(string RepoFile, IReadOnlyList<PlanEntry> Entries)> DriftDisagreeingOnARepoFile(HostOs os)
+    {
+        StringComparer comparer = os == HostOs.Windows ? StringComparer.OrdinalIgnoreCase : StringComparer.Ordinal;
+        return Entries
+            .Where(entry => entry.Action == PlanAction.Drift)
+            .GroupBy(entry => Links.RealPath(entry.Placement.SourcePath), comparer)
+            .Where(group => group.Select(entry => ContentHash.OfFile(entry.Placement.TargetPath)).Distinct().Count() > 1)
+            .Select(group => (group.Key, (IReadOnlyList<PlanEntry>)group.ToList()))
+            .ToList();
+    }
+
     public Plan RepoWins()
     {
         return new Plan(Entries.Select(entry => entry.Action is PlanAction.Unmanaged or PlanAction.Conflict
@@ -76,16 +94,19 @@ public sealed record Plan(IReadOnlyList<PlanEntry> Entries)
             return PlanAction.Unmanaged;
         }
 
-        bool sourceChanged = ContentHash.OfFile(placement.SourcePath) != recorded.Sha256;
-        bool targetChanged = ContentHash.OfFile(placement.TargetPath) != recorded.Sha256;
-        return (sourceChanged, targetChanged) switch
+        string sourceHash = ContentHash.OfFile(placement.SourcePath);
+        string targetHash = ContentHash.OfFile(placement.TargetPath);
+        bool sameMode = TargetWriter.ModeOf(placement.SourcePath) == TargetWriter.ModeOf(placement.TargetPath);
+        if (sourceHash == targetHash)
         {
-            (false, false) => TargetWriter.ModeOf(placement.SourcePath) == TargetWriter.ModeOf(placement.TargetPath)
-                ? PlanAction.Unchanged
-                : PlanAction.Modify,
+            return sameMode ? PlanAction.Unchanged : PlanAction.Modify;
+        }
+
+        return (sourceHash != recorded.Sha256, targetHash != recorded.Sha256) switch
+        {
             (true, false) => PlanAction.Modify,
             (false, true) => PlanAction.Drift,
-            (true, true) => PlanAction.Conflict,
+            _ => PlanAction.Conflict,
         };
     }
 }

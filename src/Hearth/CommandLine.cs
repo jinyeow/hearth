@@ -52,9 +52,14 @@ public sealed record CommandLine(string Verb, string? Repo, bool Force, bool Bac
             throw new HearthException(Usage(verbs));
         }
 
-        if ((force || backup) && verb != "apply")
+        if (force && verb is not ("apply" or "capture"))
         {
-            throw new HearthException($"--force and --backup apply only to 'hearth apply'. {Usage(verbs)}");
+            throw new HearthException($"--force applies only to 'hearth apply' and 'hearth capture'. {Usage(verbs)}");
+        }
+
+        if (backup && verb != "apply")
+        {
+            throw new HearthException($"--backup applies only to 'hearth apply'. {Usage(verbs)}");
         }
 
         return new CommandLine(verb, repo, force, backup, arguments);

@@ -620,6 +620,24 @@ function Test-Ac14
     Assert-Check 'error names --repo, HEARTH_REPO and the hearth.jsonc search' ($run.Error.Contains('--repo') -and $run.Error.Contains('HEARTH_REPO') -and $run.Error.Contains('hearth.jsonc') -and $run.Error.Contains("searched upward from") -and $run.Error.Contains((Join-Path (Split-Path -Leaf $fixture.Root) 'cwd'))) ($run.Error.Trim())
 }
 
+function Test-CaptureAc1
+{
+    Enter-Criterion 'Capture-AC1' 'capture copies a drifted target back to its source'
+    $fixture = Initialize-Fixture
+    Invoke-Hearth -Fixture $fixture -Arguments @('apply') | Out-Null
+    [System.IO.File]::WriteAllText((Join-Path $fixture.Home '.config/nvim/init.lua'), "require('edited')`n")
+    $capture = Invoke-Hearth -Fixture $fixture -Arguments @('capture')
+    $plan = Invoke-Hearth -Fixture $fixture -Arguments @('plan')
+    $captured = "captured $(Get-HomeDisplay '.config/nvim/init.lua') into nvim/init.lua (module neovim)"
+    Assert-Check 'capture exits 0' ($capture.ExitCode -eq 0) "exit=$($capture.ExitCode)"
+    Assert-Check 'capture names the target and its source' ($capture.Output.Contains($captured)) $captured
+    Assert-Check 'summary line' ((Get-LastLine $capture.Output) -eq 'Capture: 1 captured.') (Get-LastLine $capture.Output)
+    Assert-Check 'source matches the target' (Test-SameContent (Join-Path $fixture.Repo 'nvim/init.lua') (Join-Path $fixture.Home '.config/nvim/init.lua')) 'compared init.lua'
+    Assert-Check 'plan exits 0' ($plan.ExitCode -eq 0) "exit=$($plan.ExitCode)"
+    $summary = Get-LastLine $plan.Output
+    Assert-Check 'plan lists no changes' ($summary -eq 'Plan: 0 to add, 0 to modify, 0 to delete, 0 unmanaged, 0 drift, 0 conflict, 4 unchanged.') $summary
+}
+
 function Test-Ac15
 {
     param([string] $RealHomeBefore, [string] $RealStateBefore, [string] $RealHome, [string] $RealState)
@@ -681,6 +699,7 @@ try
     Test-Ac12
     Test-Ac13
     Test-Ac14
+    Test-CaptureAc1
     $realFolders = @{
         RealHomeBefore = $realHomeBefore
         RealStateBefore = $realStateBefore

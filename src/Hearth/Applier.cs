@@ -10,7 +10,7 @@ public static class Applier
 
     public static void Apply(Plan plan, Manifest manifest, State state, HostEnvironment host)
     {
-        State current = state;
+        State current = RecordUnchanged(plan, manifest, state, host);
         foreach (PlanEntry entry in plan.Entries.Where(entry => entry.Action == PlanAction.Delete))
         {
             if (!entry.UnderLinkedFolder && File.Exists(entry.Placement.TargetPath))
@@ -41,7 +41,7 @@ public static class Applier
 
     public static IReadOnlyList<Placement> Import(Plan plan, Manifest manifest, State state, HostEnvironment host)
     {
-        State current = state;
+        State current = RecordUnchanged(plan, manifest, state, host);
         List<Placement> imported = [];
         foreach (PlanEntry entry in plan.Entries.Where(entry => entry.Action == PlanAction.Unmanaged))
         {
@@ -55,6 +55,26 @@ public static class Applier
         }
 
         return imported;
+    }
+
+    public static IReadOnlyList<StateEntry> Capture(Plan plan, Manifest manifest, State state, HostEnvironment host)
+    {
+        State current = RecordUnchanged(plan, manifest, state, host);
+        List<StateEntry> captured = [];
+        foreach (PlanEntry entry in plan.Entries.Where(entry => entry.Action == PlanAction.Drift))
+        {
+            Placement placement = entry.Placement;
+            byte[] content = File.ReadAllBytes(placement.TargetPath);
+            string hash = ContentHash.Of(content);
+            StoreContent(hash, content, host);
+            TargetWriter.Write(Links.RealPath(placement.SourcePath), content, TargetWriter.ModeOf(placement.TargetPath));
+            StateEntry recorded = Record(placement, manifest, hash);
+            current = current.With(recorded, host.Os);
+            current.Save(host);
+            captured.Add(recorded);
+        }
+
+        return captured;
     }
 
     public static void BackUp(IEnumerable<PlanEntry> entries, HostEnvironment host)
@@ -74,6 +94,25 @@ public static class Applier
         string relative = Path.GetRelativePath(Path.GetPathRoot(target)!, target);
         string root = string.Join('_', Path.GetPathRoot(target)!.Split(['\\', '/', ':', '?'], StringSplitOptions.RemoveEmptyEntries));
         TargetWriter.Write(Path.Combine(backupFolder, root, relative), File.ReadAllBytes(target), TargetWriter.PrivateFile);
+    }
+
+    private static State RecordUnchanged(Plan plan, Manifest manifest, State state, HostEnvironment host)
+    {
+        State current = state;
+        foreach (PlanEntry entry in plan.Entries.Where(entry => entry.Action == PlanAction.Unchanged))
+        {
+            Placement placement = entry.Placement;
+            byte[] content = File.ReadAllBytes(placement.TargetPath);
+            string hash = ContentHash.Of(content);
+            if (current.Find(placement.TargetPath, host.Os)?.Sha256 != hash)
+            {
+                StoreContent(hash, content, host);
+                current = current.With(Record(placement, manifest, hash), host.Os);
+                current.Save(host);
+            }
+        }
+
+        return current;
     }
 
     private static StateEntry Record(Placement placement, Manifest manifest, string hash)
