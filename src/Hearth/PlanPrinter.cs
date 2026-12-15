@@ -68,15 +68,9 @@ public static class PlanPrinter
 
     public static string DisplayPath(string path, HostEnvironment host)
     {
-        StringComparison comparison = PathComparison.For(host.Os);
         string home = Path.TrimEndingDirectorySeparator(host.Home);
-        if (path.Equals(home, comparison))
-        {
-            return "~";
-        }
-
-        return path.StartsWith(home + Path.DirectorySeparatorChar, comparison)
-            ? "~" + path[home.Length..]
+        return PathComparison.IsWithin(path, home, host.Os)
+            ? Path.Join("~", path[home.Length..])
             : path;
     }
 }

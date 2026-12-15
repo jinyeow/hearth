@@ -10,6 +10,7 @@ public class DisplayPathTests
     [InlineData("/home/user", "/home/user-other/.gitconfig", "/home/user-other/.gitconfig")]
     [InlineData("/home/user", "/etc/hosts", "/etc/hosts")]
     [InlineData("/home/user", "/home/User/.gitconfig", "/home/User/.gitconfig")]
+    [InlineData("/", "/etc/hosts", "~/etc/hosts")]
     public void DisplayPath_OnLinux_ShortensPathsUnderHome(string home, string path, string expected)
     {
         Assert.SkipUnless(OperatingSystem.IsLinux(), "Linux path syntax.");
