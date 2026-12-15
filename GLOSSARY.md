@@ -21,7 +21,7 @@ Making each target on a machine match its **Placement**, as the **Plan** for tha
 _Avoid_: deploy, sync, install
 
 **Plan**:
-The preview of what an **Apply** would change on a machine, without changing anything. It lists each **Placement** as add, modify, drift, **Conflict**, **Unmanaged target** or no change, and each **State** entry that no **Placement** matches any more as a delete.
+The preview of what an **Apply** would change on a machine, without changing anything. It lists each **Placement** as add, modify, drift, **Conflict**, **Unmanaged target**, skip or no change, and each **State** entry that no **Placement** matches any more as a delete.
 _Avoid_: dry run, what-if, diff
 
 **Drift**:

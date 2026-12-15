@@ -88,6 +88,7 @@ public static class ManifestLoader
         PlacementDeclaration declaration = placement.TryGetProperty("target", out JsonElement target)
             ? ReadTarget(manifestPath, module, index, source, target)
             : throw Error(manifestPath, $"{location} (source '{source}') has no 'target'.");
+        declaration = declaration with { OnlyIfParentExists = ReadOnlyIfParentExists(manifestPath, declaration, placement) };
 
         string sourcePath = Path.GetFullPath(Path.Combine(repoRoot, source));
         if (Path.IsPathRooted(source) || !PathComparison.IsWithin(sourcePath, repoRoot, os))
@@ -129,6 +130,21 @@ public static class ManifestLoader
             default:
                 throw Error(manifestPath, $"{location}: 'target' must be a path or an object with 'windows' and 'linux' paths.");
         }
+    }
+
+    private static bool ReadOnlyIfParentExists(string manifestPath, PlacementDeclaration declaration, JsonElement placement)
+    {
+        if (!placement.TryGetProperty("onlyIfParentExists", out JsonElement value))
+        {
+            return false;
+        }
+
+        return value.ValueKind switch
+        {
+            JsonValueKind.True => true,
+            JsonValueKind.False => false,
+            _ => throw Error(manifestPath, $"{declaration.Describe()}: 'onlyIfParentExists' must be true or false."),
+        };
     }
 
     private static string? ReadOptionalString(string manifestPath, string location, JsonElement target, string name)
