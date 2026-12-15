@@ -27,10 +27,11 @@ $expected = ((Get-Content SHA256SUMS) -match " $zip$" -split '\s+')[0]
 if ((Get-FileHash $zip -Algorithm SHA256).Hash -ne $expected) { throw "$zip does not match SHA256SUMS." }
 ```
 
-Optionally, check that the hearth release workflow built the zip from the release tag. This needs the [GitHub CLI](https://cli.github.com), signed in with `gh auth login`:
+Optionally, check that the hearth release workflow built the zip from the commit of the release tag. This needs the [GitHub CLI](https://cli.github.com), signed in with `gh auth login`:
 
 ```powershell
-gh attestation verify $zip --repo jinyeow/hearth --signer-workflow jinyeow/hearth/.github/workflows/release.yml --source-ref "refs/tags/v$version"
+$commit = gh api "repos/jinyeow/hearth/commits/v$version" --jq .sha
+gh attestation verify $zip --repo jinyeow/hearth --signer-workflow jinyeow/hearth/.github/workflows/release.yml --source-digest $commit
 ```
 
 Extract it to `%LOCALAPPDATA%\Programs\hearth` and add that folder to your user PATH. The script reads and writes the raw registry value, so entries such as `%USERPROFILE%\bin` stay unexpanded. It then tells Windows that the environment changed, and warns you if Windows does not confirm it:
@@ -74,10 +75,11 @@ curl -fsSLO "$base/hearth-$version-linux-x64.tar.gz"
 curl -fsSLO "$base/SHA256SUMS"
 ```
 
-Optionally, check that the hearth release workflow built the archive from the release tag. This needs the [GitHub CLI](https://cli.github.com), signed in with `gh auth login`:
+Optionally, check that the hearth release workflow built the archive from the commit of the release tag. This needs the [GitHub CLI](https://cli.github.com), signed in with `gh auth login`:
 
 ```bash
-gh attestation verify "hearth-$version-linux-x64.tar.gz" --repo jinyeow/hearth --signer-workflow jinyeow/hearth/.github/workflows/release.yml --source-ref "refs/tags/v$version"
+commit=$(gh api "repos/jinyeow/hearth/commits/v$version" --jq .sha)
+gh attestation verify "hearth-$version-linux-x64.tar.gz" --repo jinyeow/hearth --signer-workflow jinyeow/hearth/.github/workflows/release.yml --source-digest "$commit"
 ```
 
 Check the archive against `SHA256SUMS`, then extract it to `~/.local/bin`. The chain stops when the checksums differ:
@@ -221,3 +223,20 @@ Invoke-ScriptAnalyzer -Path .agents/skills/verify-hearth -Severity Warning, Erro
 Install-PSResource -Name Pester -Version 6.3.0
 Invoke-Pester -Path tests/Acceptance, tests/Verify
 ```
+
+## Release
+
+release-please keeps a release pull request open on `main`. The pull request bumps the version in `.release-please-manifest.json` and creates or updates `CHANGELOG.md`. It takes the next version from the Conventional Commits since the last release: a breaking change bumps the major version, a `feat` commit bumps the minor version, and a `fix` commit bumps the patch version. Settings are in `release-please-config.json`. To release, merge the release pull request.
+
+When the release pull request merges, the `release-please` workflow creates the tag `vX.Y.Z` and a draft release. Then it calls the `release` workflow with that tag. The `release` workflow builds and tests hearth from the tag, attests the binaries and publishes the release. Before it publishes, it removes the draft, because a published release cannot get new assets. It stops before the build if the tag does not point at the commit of the run, because the attestations name that commit. The version comes from the tag. `src/Hearth/Hearth.csproj` keeps `0.0.0-dev`.
+
+The `release-please` workflow uses `GITHUB_TOKEN`. GitHub starts no workflow for a tag or pull request that `GITHUB_TOKEN` creates, so:
+
+- The `release-please` workflow calls the `release` workflow after it creates the tag.
+- Close and reopen the release pull request to run CI before you merge it. The branch rules need the CI checks. release-please updates the branch after each merge to `main`, so do this again each time.
+
+A tag that you push by hand, such as `v0.3.0-rc.1`, still starts the `release` workflow directly. For both triggers, the `release` workflow checks that the tag is `vMAJOR.MINOR.PATCH` with an optional pre-release suffix, and that the binary prints that version.
+
+If a release run fails after release-please created the tag, use "Re-run failed jobs" on that run. "Re-run all jobs" skips the release, because release-please has already marked the pull request as released. A re-run cannot fix a failed commit check, because the run keeps its commit. In that case, a repository admin deletes the tag and pushes it again on the same commit. The tag push starts the `release` workflow, which also removes the draft.
+
+release-please needs this repository setting: Settings > Actions > General > Workflow permissions > "Allow GitHub Actions to create and approve pull requests".
