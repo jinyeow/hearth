@@ -116,6 +116,10 @@ Put a `hearth.jsonc` at the root of the dotfiles repo. Comments and trailing com
       // A folder source deploys every file under it.
       { "source": "nvim", "target": { "windows": "{localappdata}/nvim", "linux": "{config}/nvim" } },
     ],
+    "terminal": [
+      // Skipped when the LocalState folder does not exist on this machine.
+      { "source": "terminal/settings.json", "target": { "windows": "{localappdata}/Packages/Microsoft.WindowsTerminal_8wekyb3d8bbwe/LocalState/settings.json" }, "onlyIfParentExists": true },
+    ],
   },
 }
 ```
@@ -123,6 +127,7 @@ Put a `hearth.jsonc` at the root of the dotfiles repo. Comments and trailing com
 - A source is a path relative to the repo root, to a file or a folder. hearth follows links, so a source, or a file under a folder source, that a link leads outside the repo is a Manifest error.
 - A target is one path for both operating systems, or an object with `windows` and `linux` paths. A Placement with no path for the current OS is skipped.
 - After token replacement, a target must be an absolute path.
+- `onlyIfParentExists` is optional and defaults to `false`. When it is `true` and the target's parent folder does not exist, `plan` lists the Placement as skip and `apply` writes nothing for it and creates no folder. For a folder source, the parent is the parent of the target folder. When the parent folder exists, the Placement works as usual.
 
 | Token | Windows | Linux |
 |---|---|---|
