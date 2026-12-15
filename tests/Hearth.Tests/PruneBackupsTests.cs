@@ -147,6 +147,26 @@ public class PruneBackupsTests
         Assert.Equal(SixBackups, BackupNames(backups));
     }
 
+    [Fact]
+    public void PruneBackups_WhenTheBackupsFolderIsALink_FailsAndLeavesTheLinkTargetAlone()
+    {
+        using Sandbox sandbox = new();
+        string outside = Path.Combine(sandbox.Root, "outside");
+        foreach (string name in SixBackups)
+        {
+            Directory.CreateDirectory(Path.Combine(outside, name));
+        }
+
+        string backups = Path.Combine(sandbox.State, "backups");
+        Directory.CreateSymbolicLink(backups, outside);
+
+        RunResult prune = sandbox.Run("prune-backups", "--keep", "0");
+
+        Assert.Equal(1, prune.ExitCode);
+        Assert.Contains($"{backups} is a link", prune.Error, StringComparison.Ordinal);
+        Assert.Equal(SixBackups, BackupNames(outside));
+    }
+
     private static string WriteBackups(Sandbox sandbox, IEnumerable<string> names)
     {
         string backups = Path.Combine(sandbox.State, "backups");

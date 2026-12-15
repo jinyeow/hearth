@@ -93,7 +93,13 @@ public static class Applier
 
     public static (IReadOnlyList<string> Deleted, int Kept) PruneBackups(int keep, HostEnvironment host)
     {
-        List<string> backups = Directory.EnumerateDirectories(Path.Combine(host.StateDirectory, BackupFolderName))
+        string backupsFolder = Path.Combine(host.StateDirectory, BackupFolderName);
+        if (new DirectoryInfo(backupsFolder).LinkTarget is not null)
+        {
+            throw new HearthException($"{backupsFolder} is a link. Remove it and run hearth again.");
+        }
+
+        List<string> backups = Directory.EnumerateDirectories(backupsFolder)
             .Select(path => Path.GetFileName(path))
             .Where(name => DateTime.TryParseExact(name, BackupTimestampFormat, CultureInfo.InvariantCulture, DateTimeStyles.None, out _))
             .Order(StringComparer.Ordinal)
@@ -101,7 +107,7 @@ public static class Applier
         List<string> deleted = backups.Take(Math.Max(0, backups.Count - keep)).ToList();
         foreach (string name in deleted)
         {
-            Directory.Delete(Path.Combine(host.StateDirectory, BackupFolderName, name), recursive: true);
+            Directory.Delete(Path.Combine(backupsFolder, name), recursive: true);
         }
 
         return (deleted, backups.Count - deleted.Count);
