@@ -97,4 +97,95 @@ public class StaleDeleteTests
         Assert.Equal("-- edited here\n", File.ReadAllText(target));
         Assert.Equal(4, sandbox.ReadStateEntryCount());
     }
+    [Fact]
+    public void Apply_AfterNestedSourceFolderRemoved_RemovesTheEmptiedFoldersUpToTheTargetRoot()
+    {
+        using Sandbox sandbox = new();
+        sandbox.WriteStandardFixture();
+        string extra = Path.Combine(sandbox.Repo, "nvim", "lua", "plugins", "extra");
+        Directory.CreateDirectory(extra);
+        File.WriteAllText(Path.Combine(extra, "x.lua"), "-- x\n");
+        Assert.Equal(0, sandbox.Run("apply", "--repo", sandbox.Repo).ExitCode);
+        Directory.Delete(Path.Combine(sandbox.Repo, "nvim", "lua", "plugins"), recursive: true);
+
+        RunResult apply = sandbox.Run("apply", "--repo", sandbox.Repo);
+
+        Assert.Equal(0, apply.ExitCode);
+        Assert.False(Directory.Exists(Path.Combine(sandbox.Home, ".config", "nvim", "lua", "plugins")));
+        Assert.True(File.Exists(Path.Combine(sandbox.Home, ".config", "nvim", "lua", "options.lua")));
+    }
+
+    [Fact]
+    public void Apply_AfterEverySourceFileInASubfolderRemoved_RemovesThatSubfolder()
+    {
+        using Sandbox sandbox = new();
+        sandbox.ApplyStandardFixture();
+        File.Delete(Path.Combine(sandbox.Repo, "nvim", "lua", "keymaps.lua"));
+        File.Delete(Path.Combine(sandbox.Repo, "nvim", "lua", "options.lua"));
+
+        RunResult apply = sandbox.Run("apply", "--repo", sandbox.Repo);
+
+        Assert.Equal(0, apply.ExitCode);
+        Assert.False(Directory.Exists(Path.Combine(sandbox.Home, ".config", "nvim", "lua")));
+        Assert.True(File.Exists(Path.Combine(sandbox.Home, ".config", "nvim", "init.lua")));
+    }
+
+    [Fact]
+    public void Apply_AfterStaleDeleteInAFolderThatHoldsAUserFile_KeepsTheFolder()
+    {
+        using Sandbox sandbox = new();
+        sandbox.ApplyStandardFixture();
+        string mine = Path.Combine(sandbox.Home, ".config", "nvim", "lua", "mine", "empty");
+        Directory.CreateDirectory(mine);
+        File.Delete(Path.Combine(sandbox.Repo, "nvim", "lua", "keymaps.lua"));
+        File.Delete(Path.Combine(sandbox.Repo, "nvim", "lua", "options.lua"));
+
+        RunResult apply = sandbox.Run("apply", "--repo", sandbox.Repo);
+
+        Assert.Equal(0, apply.ExitCode);
+        Assert.True(Directory.Exists(mine));
+    }
+
+    [Fact]
+    public void Apply_AfterFilePlacementRemoved_RemovesNoFolder()
+    {
+        using Sandbox sandbox = new();
+        sandbox.WriteStandardFixture();
+        string manifest = Path.Combine(sandbox.Repo, "hearth.jsonc");
+        string original = File.ReadAllText(manifest);
+        Directory.CreateDirectory(Path.Combine(sandbox.Repo, "tool"));
+        File.WriteAllText(Path.Combine(sandbox.Repo, "tool", "config"), "x\n");
+        sandbox.WriteManifest("""
+            {
+              "version": 1,
+              "modules": {
+                "tool": [
+                  { "source": "tool/config", "target": "{home}/.tool/deep/config" },
+                ],
+              },
+            }
+            """);
+        Assert.Equal(0, sandbox.Run("apply", "--repo", sandbox.Repo).ExitCode);
+        File.WriteAllText(manifest, original);
+
+        RunResult apply = sandbox.Run("apply", "--repo", sandbox.Repo);
+
+        Assert.Equal(0, apply.ExitCode);
+        Assert.False(File.Exists(Path.Combine(sandbox.Home, ".tool", "deep", "config")));
+        Assert.True(Directory.Exists(Path.Combine(sandbox.Home, ".tool", "deep")));
+    }
+
+    [Fact]
+    public void RemoveEmptyFolders_WhenTheTargetRootIsEmpty_KeepsTheTargetRoot()
+    {
+        using Sandbox sandbox = new();
+        string root = Path.Combine(sandbox.Home, ".config", "tool");
+        string deleted = Path.Combine(root, "a", "b", "f");
+        Directory.CreateDirectory(Path.GetDirectoryName(deleted)!);
+
+        TargetWriter.RemoveEmptyFolders(deleted, root, OperatingSystem.IsWindows() ? HostOs.Windows : HostOs.Linux);
+
+        Assert.False(Directory.Exists(Path.Combine(root, "a")));
+        Assert.True(Directory.Exists(root));
+    }
 }

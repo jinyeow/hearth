@@ -51,4 +51,26 @@ public static class TargetWriter
             throw new HearthException($"could not delete {path}: {exception.Message}", exception);
         }
     }
+
+    public static void RemoveEmptyFolders(string deletedPath, string root, HostOs os)
+    {
+        string? folder = Path.GetDirectoryName(deletedPath);
+        while (folder is not null
+            && !string.Equals(folder, root, PathComparison.For(os))
+            && PathComparison.IsWithin(folder, root, os)
+            && new DirectoryInfo(folder).LinkTarget is null
+            && !Directory.EnumerateFileSystemEntries(folder).Any())
+        {
+            try
+            {
+                Directory.Delete(folder);
+            }
+            catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+            {
+                throw new HearthException($"could not remove the empty folder {folder}: {exception.Message}", exception);
+            }
+
+            folder = Path.GetDirectoryName(folder);
+        }
+    }
 }

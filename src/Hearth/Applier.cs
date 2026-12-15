@@ -16,6 +16,7 @@ public static class Applier
             if (!entry.UnderLinkedFolder && File.Exists(entry.Placement.TargetPath))
             {
                 TargetWriter.Delete(entry.Placement.TargetPath);
+                TargetWriter.RemoveEmptyFolders(entry.Placement.TargetPath, entry.Placement.TargetRoot, host.Os);
             }
 
             current = current.Without(entry.Placement.TargetPath, host.Os);
