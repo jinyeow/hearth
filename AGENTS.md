@@ -14,6 +14,10 @@ The five default triage labels: `needs-triage`, `needs-info`, `ready-for-agent`,
 
 Single-context: one `GLOSSARY.md` and `docs/adr/` at the repo root, created when first needed. See `docs/agents/domain.md`.
 
+### Verification
+
+`pwsh .agents/skills/verify-hearth/scenarios.ps1 -Spec <id>-<slug> -Commit <sha>` is the Scenario runner. Each built criterion's Verification run is its frozen scenario script, and the runner's Evidence rows are the evidence. See `.agents/skills/verify-hearth/SKILL.md`.
+
 ## Merging pull requests
 
 - Merge a pull request only after review, when CI is green on its head and no work is left on it.
