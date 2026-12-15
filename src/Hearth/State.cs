@@ -3,7 +3,7 @@ using System.Text.Json;
 
 namespace Hearth;
 
-public sealed record StateEntry(string Target, string Module, string Source, string Sha256)
+public sealed record StateEntry(string Target, string Module, string Source, string Sha256, string? TargetRoot = null)
 {
     internal static bool HasRequiredFields([NotNullWhen(true)] StateEntry? entry)
     {
