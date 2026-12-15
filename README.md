@@ -232,6 +232,6 @@ The `release-please` workflow uses `GITHUB_TOKEN`. GitHub starts no workflow for
 
 A tag that you push by hand, such as `v0.3.0-rc.1`, still starts the `release` workflow directly. For both triggers, the `release` workflow checks that the tag is `vMAJOR.MINOR.PATCH` with an optional pre-release suffix, and that the binary prints that version.
 
-If a release run fails after release-please created the tag, use "Re-run failed jobs" on that run. "Re-run all jobs" skips the release, because release-please has already marked the pull request as released. A re-run cannot fix a failed commit check, because the run keeps its commit. In that case, a repository admin deletes the draft release and the tag, then pushes the tag again on the same commit. The tag push starts the `release` workflow.
+If a release run fails after release-please created the tag, use "Re-run failed jobs" on that run. "Re-run all jobs" skips the release, because release-please has already marked the pull request as released. A re-run cannot fix a failed commit check, because the run keeps its commit. In that case, a repository admin deletes the tag and pushes it again on the same commit. The tag push starts the `release` workflow, which also removes the draft.
 
 release-please needs this repository setting: Settings > Actions > General > Workflow permissions > "Allow GitHub Actions to create and approve pull requests".
