@@ -202,11 +202,12 @@ dotnet publish src/Hearth -c Release -r linux-x64 --self-contained -p:PublishSin
 pwsh tests/Acceptance/Test-Acceptance.ps1 -Hearth bin/publish/hearth
 ```
 
-The script passes PSScriptAnalyzer with no errors or warnings. CI runs PSScriptAnalyzer 1.25.0 on Linux and fails on any error or warning. Install the same version and run it with the module's default rules from the repo root after you change the script:
+The script passes PSScriptAnalyzer with no errors or warnings, and so do the Scenario runner scripts in `.agents/skills/verify-hearth`. CI runs PSScriptAnalyzer 1.25.0 on Linux and fails on any error or warning. It does not lint the frozen scenario folders under `.agents/skills/verify-hearth/scenarios`, because only a spec change can change a frozen file. Install the same version and run it with the module's default rules from the repo root after you change a script:
 
 ```powershell
 Install-PSResource -Name PSScriptAnalyzer -Version 1.25.0
 Invoke-ScriptAnalyzer -Path tests -Recurse -Severity Warning, Error
+Invoke-ScriptAnalyzer -Path .agents/skills/verify-hearth -Severity Warning, Error
 ```
 
 `tests/Acceptance/Test-Acceptance.Tests.ps1` tests the script itself with Pester 6.3.0. `tests/Verify/Scenarios.Tests.ps1` tests the Scenario runner in `.agents/skills/verify-hearth`. Both run on Linux, and CI runs them there:
