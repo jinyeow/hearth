@@ -1,3 +1,4 @@
+using System.Text.Json.Nodes;
 using Hearth.Tests.Support;
 
 namespace Hearth.Tests;
@@ -97,6 +98,7 @@ public class StaleDeleteTests
         Assert.Equal("-- edited here\n", File.ReadAllText(target));
         Assert.Equal(4, sandbox.ReadStateEntryCount());
     }
+
     [Fact]
     public void Apply_AfterNestedSourceFolderRemoved_RemovesTheEmptiedFoldersUpToTheTargetRoot()
     {
@@ -187,5 +189,110 @@ public class StaleDeleteTests
 
         Assert.False(Directory.Exists(Path.Combine(root, "a")));
         Assert.True(Directory.Exists(root));
+    }
+
+    [Fact]
+    public void Apply_AfterFolderPlacementRemovedFromTheManifest_RemovesTheEmptiedFoldersAndKeepsTheTargetRoot()
+    {
+        using Sandbox sandbox = new();
+        sandbox.ApplyStandardFixture();
+        WriteGitOnlyManifest(sandbox);
+
+        RunResult apply = sandbox.Run("apply", "--repo", sandbox.Repo);
+
+        Assert.Equal(0, apply.ExitCode);
+        Assert.False(Directory.Exists(Path.Combine(sandbox.Home, ".config", "nvim", "lua")));
+        Assert.True(Directory.Exists(Path.Combine(sandbox.Home, ".config", "nvim")));
+    }
+
+    [Fact]
+    public void Apply_AfterFilePlacementInsideAFolderPlacementRemoved_RemovesNoFolder()
+    {
+        using Sandbox sandbox = new();
+        sandbox.WriteStandardFixture();
+        sandbox.WriteRepoFile("extra/x.lua", "-- x\n");
+        sandbox.WriteManifest("""
+            {
+              "version": 1,
+              "modules": {
+                "neovim": [
+                  { "source": "nvim", "target": "{home}/.config/nvim" },
+                  { "source": "extra/x.lua", "target": "{home}/.config/nvim/after/plugin/x.lua" },
+                ],
+              },
+            }
+            """);
+        Assert.Equal(0, sandbox.Run("apply", "--repo", sandbox.Repo).ExitCode);
+        sandbox.WriteManifest("""
+            {
+              "version": 1,
+              "modules": {
+                "neovim": [
+                  { "source": "nvim", "target": "{home}/.config/nvim" },
+                ],
+              },
+            }
+            """);
+
+        RunResult apply = sandbox.Run("apply", "--repo", sandbox.Repo);
+
+        Assert.Equal(0, apply.ExitCode);
+        Assert.False(File.Exists(Path.Combine(sandbox.Home, ".config", "nvim", "after", "plugin", "x.lua")));
+        Assert.True(Directory.Exists(Path.Combine(sandbox.Home, ".config", "nvim", "after", "plugin")));
+    }
+
+    [Fact]
+    public void Apply_WhenStaleTargetsWereAlreadyDeleted_RemovesTheEmptiedFolders()
+    {
+        using Sandbox sandbox = new();
+        sandbox.ApplyStandardFixture();
+        foreach (string name in new[] { "keymaps.lua", "options.lua" })
+        {
+            File.Delete(Path.Combine(sandbox.Repo, "nvim", "lua", name));
+            File.Delete(Path.Combine(sandbox.Home, ".config", "nvim", "lua", name));
+        }
+
+        RunResult apply = sandbox.Run("apply", "--repo", sandbox.Repo);
+
+        Assert.Equal(0, apply.ExitCode);
+        Assert.False(Directory.Exists(Path.Combine(sandbox.Home, ".config", "nvim", "lua")));
+        Assert.Equal(2, sandbox.ReadStateEntryCount());
+    }
+
+    [Fact]
+    public void Apply_WithAStateWrittenBeforeTargetRootsWereRecorded_RecordsThemForLaterStaleDeletes()
+    {
+        using Sandbox sandbox = new();
+        sandbox.ApplyStandardFixture();
+        string statePath = Path.Combine(sandbox.State, "state.json");
+        JsonNode state = JsonNode.Parse(File.ReadAllText(statePath))!;
+        foreach (JsonNode? entry in state["entries"]!.AsArray())
+        {
+            entry!.AsObject().Remove("targetRoot");
+        }
+
+        File.WriteAllText(statePath, state.ToJsonString());
+        Assert.Equal(0, sandbox.Run("apply", "--repo", sandbox.Repo).ExitCode);
+        WriteGitOnlyManifest(sandbox);
+
+        RunResult apply = sandbox.Run("apply", "--repo", sandbox.Repo);
+
+        Assert.Equal(0, apply.ExitCode);
+        Assert.False(Directory.Exists(Path.Combine(sandbox.Home, ".config", "nvim", "lua")));
+        Assert.True(Directory.Exists(Path.Combine(sandbox.Home, ".config", "nvim")));
+    }
+
+    private static void WriteGitOnlyManifest(Sandbox sandbox)
+    {
+        sandbox.WriteManifest("""
+            {
+              "version": 1,
+              "modules": {
+                "git": [
+                  { "source": "git/gitignore", "target": "{home}/.gitignore" },
+                ],
+              },
+            }
+            """);
     }
 }

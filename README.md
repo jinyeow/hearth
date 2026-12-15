@@ -143,7 +143,7 @@ hearth --version
 ```
 
 - `plan` shows what `apply` would do and changes nothing.
-- `apply` writes the plan. It stops before any write when a Conflict exists. It skips a target that exists but is not in the State. When it deletes a target under a folder source, it also removes each folder above that target that is now empty, up to the folder the Placement targets. That folder stays.
+- `apply` writes the plan. It stops before any write when a Conflict exists. It skips a target that exists but is not in the State. When it deletes a target that a folder source placed, it also removes each folder above that target that is now empty, up to the folder the Placement targets. That folder stays. When it deletes a target that a file source placed, it removes no folder.
 - `import` records the current bytes of existing targets in the State, so the next `apply` can manage them. It writes no target.
 - `capture` copies each target that `plan` lists as drift back to its source in the repo, with the target's file mode on Linux, and records it in the State. It stops before any write when a Conflict exists for a target in the Manifest, or when two targets lead to one repo file and hold different content. When a source is a link inside the repo, it writes to the file the link leads to and keeps the link. It never deletes a file in the repo. Review the result with `git diff` in the repo.
 - With `apply`, `--force` makes the repo win for Conflicts and for targets not in the State. With `capture`, `--force` makes this machine win for Conflicts.

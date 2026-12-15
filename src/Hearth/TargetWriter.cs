@@ -58,7 +58,7 @@ public static class TargetWriter
         while (folder is not null
             && !string.Equals(folder, root, PathComparison.For(os))
             && PathComparison.IsWithin(folder, root, os)
-            && new DirectoryInfo(folder).LinkTarget is null
+            && Directory.Exists(folder)
             && !Directory.EnumerateFileSystemEntries(folder).Any())
         {
             try
