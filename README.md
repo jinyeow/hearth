@@ -13,7 +13,7 @@ Each release on the [Releases page](https://github.com/jinyeow/hearth/releases) 
 In PowerShell, set `$version` to the release you want, then download the zip and `SHA256SUMS`:
 
 ```powershell
-$version = '0.1.1'
+$version = '0.2.0'
 $zip = "hearth-$version-win-x64.zip"
 $base = "https://github.com/jinyeow/hearth/releases/download/v$version"
 Invoke-WebRequest "$base/$zip" -OutFile $zip
@@ -69,7 +69,7 @@ hearth needs the ICU library (`libicu`). Most distributions install it by defaul
 Set `version` to the release you want, then download the archive and `SHA256SUMS`:
 
 ```bash
-version=0.1.1
+version=0.2.0
 base=https://github.com/jinyeow/hearth/releases/download/v$version
 curl -fsSLO "$base/hearth-$version-linux-x64.tar.gz"
 curl -fsSLO "$base/SHA256SUMS"
