@@ -221,15 +221,17 @@ Invoke-Pester -Path tests/Acceptance, tests/Verify
 
 ## Release
 
-release-please keeps a release pull request open on `main`. The pull request bumps the version in `.release-please-manifest.json` and adds the release notes to `CHANGELOG.md`. It takes the next version from the Conventional Commits since the last release: a `feat` commit bumps the minor version, a `fix` commit bumps the patch version. Settings are in `release-please-config.json`. To release, merge the release pull request.
+release-please keeps a release pull request open on `main`. The pull request bumps the version in `.release-please-manifest.json` and creates or updates `CHANGELOG.md`. It takes the next version from the Conventional Commits since the last release: a breaking change bumps the major version, a `feat` commit bumps the minor version, and a `fix` commit bumps the patch version. Settings are in `release-please-config.json`. To release, merge the release pull request.
 
-When the release pull request merges, the `release-please` workflow creates the tag `vX.Y.Z` and a draft release. Then it calls the `release` workflow with that tag. The `release` workflow builds and tests hearth from the tag, attests the binaries and publishes the release. It removes the draft first, because a published release cannot get new assets. The version comes from the tag. `src/Hearth/Hearth.csproj` keeps `0.0.0-dev`.
+When the release pull request merges, the `release-please` workflow creates the tag `vX.Y.Z` and a draft release. Then it calls the `release` workflow with that tag. The `release` workflow builds and tests hearth from the tag, attests the binaries and publishes the release. Before it publishes, it removes the draft, because a published release cannot get new assets. It stops before the build if the tag does not point at the commit of the run, because the attestations name that commit. The version comes from the tag. `src/Hearth/Hearth.csproj` keeps `0.0.0-dev`.
 
 The `release-please` workflow uses `GITHUB_TOKEN`. GitHub starts no workflow for a tag or pull request that `GITHUB_TOKEN` creates, so:
 
-- The new tag does not start the `release` workflow. The `release-please` workflow calls it instead.
-- CI does not run on the release pull request by itself. Close and reopen the pull request to run CI before you merge it. The branch rules need the CI checks, and release-please updates the branch again after each merge to `main`.
+- The `release-please` workflow calls the `release` workflow after it creates the tag.
+- Close and reopen the release pull request to run CI before you merge it. The branch rules need the CI checks. release-please updates the branch after each merge to `main`, so do this again each time.
 
-A tag that you push by hand, such as `v0.3.0-rc.1`, still starts the `release` workflow directly. Both ways check that the tag is `vMAJOR.MINOR.PATCH` with an optional pre-release suffix, and that the binary prints that version.
+A tag that you push by hand, such as `v0.3.0-rc.1`, still starts the `release` workflow directly. For both triggers, the `release` workflow checks that the tag is `vMAJOR.MINOR.PATCH` with an optional pre-release suffix, and that the binary prints that version.
+
+If a release run fails after release-please created the tag, use "Re-run failed jobs" on that run. "Re-run all jobs" skips the release, because release-please has already marked the pull request as released.
 
 release-please needs this repository setting: Settings > Actions > General > Workflow permissions > "Allow GitHub Actions to create and approve pull requests".
