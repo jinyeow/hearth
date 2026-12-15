@@ -12,7 +12,7 @@ public static class PlanPrinter
         output.WriteLine();
         WriteEntries(plan.Entries.Where(entry => entry.Action != PlanAction.Unchanged).ToList(), host);
         output.WriteLine();
-        output.WriteLine($"Plan: {plan.Count(PlanAction.Add)} to add, {plan.Count(PlanAction.Modify)} to modify, {plan.Count(PlanAction.Delete)} to delete, {plan.Count(PlanAction.Unmanaged)} unmanaged, {plan.Count(PlanAction.Drift)} drift, {plan.Count(PlanAction.Conflict)} conflict, {plan.Count(PlanAction.Unchanged)} unchanged.");
+        output.WriteLine($"Plan: {plan.Count(PlanAction.Add)} to add, {plan.Count(PlanAction.Modify)} to modify, {plan.Count(PlanAction.Delete)} to delete, {plan.Count(PlanAction.Unmanaged)} unmanaged, {plan.Count(PlanAction.Drift)} drift, {plan.Count(PlanAction.Conflict)} conflict, {Skipped(plan)}{plan.Count(PlanAction.Unchanged)} unchanged.");
         if (plan.HasConflict)
         {
             output.WriteLine($"Apply is blocked by {plan.Count(PlanAction.Conflict)} conflict. `hearth apply --force` makes the repo win.");
@@ -46,6 +46,7 @@ public static class PlanPrinter
             PlanAction.Unmanaged => "! unmanaged",
             PlanAction.Drift => "* drift",
             PlanAction.Conflict => "x conflict",
+            PlanAction.Skipped => "? skip",
             _ => throw new ArgumentOutOfRangeException(nameof(action), action, "No label for this plan action."),
         };
     }
@@ -59,11 +60,18 @@ public static class PlanPrinter
                 ? "removed from the repo; under a linked folder, so apply only drops it from State"
                 : "removed from the repo",
             PlanAction.Drift => "edited on this machine; apply keeps it",
+            PlanAction.Skipped => "the parent folder does not exist",
             PlanAction.Conflict => entry.UnderLinkedFolder
                 ? "changed in the repo and on this machine; under a linked folder, so `hearth apply --force` only drops it from State"
                 : "changed in the repo and on this machine",
             _ => null,
         };
+    }
+
+    private static string Skipped(Plan plan)
+    {
+        int skipped = plan.Count(PlanAction.Skipped);
+        return skipped == 0 ? string.Empty : $"{skipped} skipped, ";
     }
 
     public static string DisplayPath(string path, HostEnvironment host)

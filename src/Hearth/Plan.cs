@@ -8,6 +8,7 @@ public enum PlanAction
     Unmanaged,
     Drift,
     Conflict,
+    Skipped,
     Unchanged,
 }
 
@@ -17,7 +18,7 @@ public sealed record Plan(IReadOnlyList<PlanEntry> Entries)
 {
     public bool HasConflict => Entries.Any(entry => entry.Action == PlanAction.Conflict);
 
-    public bool HasChanges => Entries.Any(entry => entry.Action is not (PlanAction.Unchanged or PlanAction.Drift));
+    public bool HasChanges => Entries.Any(entry => entry.Action is not (PlanAction.Unchanged or PlanAction.Drift or PlanAction.Skipped));
 
     public static Plan Create(IReadOnlyList<Placement> placements, State state, IReadOnlyCollection<string> modules, string repoRoot, string home, HostOs os)
     {
@@ -85,6 +86,11 @@ public sealed record Plan(IReadOnlyList<PlanEntry> Entries)
 
     private static PlanAction Classify(Placement placement, State state, string home, HostOs os)
     {
+        if (placement.OnlyIfParentExists && !Directory.Exists(Path.GetDirectoryName(placement.TargetRoot)))
+        {
+            return PlanAction.Skipped;
+        }
+
         if (Links.Topmost(placement, home, os) is not null)
         {
             return PlanAction.Modify;
