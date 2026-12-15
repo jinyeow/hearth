@@ -29,7 +29,7 @@ public static class PlacementResolver
                 }
 
                 string targetPath = Path.GetFullPath(resolved);
-                foreach (Placement placement in Expand(module.Name, sourcePath, targetPath))
+                foreach (Placement placement in Expand(module.Name, sourcePath, targetPath, declaration.OnlyIfParentExists))
                 {
                     RequireInsideRepo(manifest, declaration, placement.SourcePath, realRepoRoot, host.Os);
                     if (!claimed.TryAdd(placement.TargetPath, declaration))
@@ -54,16 +54,16 @@ public static class PlacementResolver
         }
     }
 
-    private static IEnumerable<Placement> Expand(string module, string sourcePath, string targetPath)
+    private static IEnumerable<Placement> Expand(string module, string sourcePath, string targetPath, bool onlyIfParentExists)
     {
         if (!Directory.Exists(sourcePath))
         {
-            return [new Placement(module, sourcePath, targetPath, targetPath)];
+            return [new Placement(module, sourcePath, targetPath, targetPath, onlyIfParentExists)];
         }
 
         return Directory.EnumerateFiles(sourcePath, "*", SearchOption.AllDirectories)
             .Select(file => Path.GetRelativePath(sourcePath, file))
             .Order(StringComparer.Ordinal)
-            .Select(relative => new Placement(module, Path.Combine(sourcePath, relative), Path.Combine(targetPath, relative), Path.TrimEndingDirectorySeparator(targetPath)));
+            .Select(relative => new Placement(module, Path.Combine(sourcePath, relative), Path.Combine(targetPath, relative), Path.TrimEndingDirectorySeparator(targetPath), onlyIfParentExists));
     }
 }
