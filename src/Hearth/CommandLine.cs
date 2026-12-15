@@ -38,7 +38,7 @@ public sealed record CommandLine(string Verb, string? Repo, bool Force, bool Bac
             {
                 if (index + 1 >= args.Length || !int.TryParse(args[++index], NumberStyles.None, CultureInfo.InvariantCulture, out int count))
                 {
-                    throw new UsageException($"--keep needs a whole number of 0 or more. {Usage(verbs)}");
+                    throw new HearthException($"--keep needs a whole number of 0 or more. {Usage(verbs)}");
                 }
 
                 keep = count;

@@ -107,7 +107,7 @@ public class PruneBackupsTests
 
         RunResult prune = sandbox.Run(["prune-backups", .. keep]);
 
-        Assert.Equal(2, prune.ExitCode);
+        Assert.Equal(1, prune.ExitCode);
         Assert.StartsWith("error: --keep needs a whole number of 0 or more.", prune.Error, StringComparison.Ordinal);
         Assert.Contains("Usage: hearth", prune.Error, StringComparison.Ordinal);
         Assert.Equal(SixBackups, BackupNames(backups));

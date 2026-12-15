@@ -149,7 +149,7 @@ hearth --version
 - `capture` copies each target that `plan` lists as drift back to its source in the repo, with the target's file mode on Linux, and records it in the State. It stops before any write when a Conflict exists for a target in the Manifest, or when two targets lead to one repo file and hold different content. When a source is a link inside the repo, it writes to the file the link leads to and keeps the link. It never deletes a file in the repo. Review the result with `git diff` in the repo.
 - With `apply`, `--force` makes the repo win for Conflicts and for targets not in the State. With `capture`, `--force` makes this machine win for Conflicts.
 - `--backup` copies each target that `apply` replaces or deletes into a timestamped folder under the State folder.
-- `prune-backups` keeps the newest `--keep` timestamped folders under `backups` in the State folder and deletes the older ones. The default is 5, and `--keep 0` deletes every backup. `--keep` takes a whole number of 0 or more; any other value exits 2. Folders with other names stay. With no `backups` folder, it does nothing. When `backups` is a link, it exits 1 and deletes nothing. It needs no repo. Nothing else deletes a backup.
+- `prune-backups` keeps the newest `--keep` timestamped folders under `backups` in the State folder and deletes the older ones. The default is 5, and `--keep 0` deletes every backup. `--keep` takes a whole number of 0 or more; any other value exits 1. Folders with other names stay. With no `backups` folder, it does nothing. When `backups` is a link, it exits 1 and deletes nothing. It needs no repo. Nothing else deletes a backup.
 - No module names means every Module in the Manifest.
 - `--version` prints `hearth <version>`. It takes no other arguments.
 
@@ -159,7 +159,7 @@ hearth finds the repo from `--repo`, then from `HEARTH_REPO`, then from the near
 |---|---|
 | 0 | Success. Nothing is left to do, though Drift may be listed |
 | 1 | An error, such as an invalid Manifest, an unresolvable repo or an IO failure |
-| 2 | `plan` found changes to make, or `--keep` has a value that is not a whole number of 0 or more |
+| 2 | `plan` found changes to make |
 | 3 | A Conflict exists, or `apply` skipped a target not in the State. `capture` exits 3 only for a Conflict on a target in the Manifest, or for two targets with different content for one repo file |
 
 ## State
