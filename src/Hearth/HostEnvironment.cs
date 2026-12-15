@@ -28,13 +28,14 @@ public sealed record HostEnvironment(
 
         HostOs os = OperatingSystem.IsWindows() ? HostOs.Windows : HostOs.Linux;
         string home = Environment.GetFolderPath(Environment.SpecialFolder.UserProfile);
+        Dictionary<string, string> knownFolders = ResolveKnownFolders(os);
         return new HostEnvironment(
             os,
             home,
-            StateFolder.Resolve(os, home, variables, Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData)),
+            DefaultStateDirectory(os, home, variables, knownFolders),
             Environment.CurrentDirectory,
             variables,
-            ResolveKnownFolders(os),
+            knownFolders,
             Console.Out,
             Console.Error);
     }
@@ -52,8 +53,13 @@ public sealed record HostEnvironment(
         return this with
         {
             Home = resolvedHome,
-            StateDirectory = state ?? StateFolder.Resolve(Os, resolvedHome, EnvironmentVariables, KnownFolders.GetValueOrDefault("localappdata", string.Empty)),
+            StateDirectory = state ?? DefaultStateDirectory(Os, resolvedHome, EnvironmentVariables, KnownFolders),
         };
+    }
+
+    private static string DefaultStateDirectory(HostOs os, string home, IReadOnlyDictionary<string, string> variables, IReadOnlyDictionary<string, string> knownFolders)
+    {
+        return StateFolder.Resolve(os, home, variables, knownFolders.GetValueOrDefault("localappdata", string.Empty));
     }
 
     private string? AbsoluteOverride(string variable)
