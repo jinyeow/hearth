@@ -209,9 +209,9 @@ Install-PSResource -Name PSScriptAnalyzer -Version 1.25.0
 Invoke-ScriptAnalyzer -Path tests -Recurse -Severity Warning, Error
 ```
 
-`tests/Acceptance/Test-Acceptance.Tests.ps1` tests the script itself with Pester 6.3.0. It runs on Linux, and CI runs it there:
+`tests/Acceptance/Test-Acceptance.Tests.ps1` tests the script itself with Pester 6.3.0. `tests/Verify/Scenarios.Tests.ps1` tests the Scenario runner in `.agents/skills/verify-hearth`. Both run on Linux, and CI runs them there:
 
 ```powershell
 Install-PSResource -Name Pester -Version 6.3.0
-Invoke-Pester -Path tests/Acceptance
+Invoke-Pester -Path tests/Acceptance, tests/Verify
 ```
