@@ -169,4 +169,39 @@ Describe 'scenarios.ps1' {
         ($run.Output -join "`n") | Should -Match '2-missing'
         $run.Rows.Count | Should -Be 0
     }
+
+    It 'runs the scenarios in the order of their criterion number' {
+        $same = "# Base: same`nparam([string] `$Repo, [string] `$Out)`n'PASS: ran'`nexit 0"
+        $fixture = Build-RunnerFixture @{ 'AC10-a.ps1' = $same; 'AC2-b.ps1' = $same }
+
+        $run = Invoke-Runner $fixture.Path $fixture.Head
+
+        $run.Rows.Scenario | Should -Be @('AC2-b', 'AC10-a')
+    }
+
+    It 'prints the table with no row and exits 1 when the folder has no scenario script' {
+        $fixture = Build-RunnerFixture @{ 'Kit.ps1' = "'helper'" }
+
+        $run = Invoke-Runner $fixture.Path $fixture.Head
+
+        $run.ExitCode | Should -Be 1
+        $run.Output | Should -Contain '| Scenario | Commit | Exit | Key output | Result |'
+        $run.Rows.Count | Should -Be 0
+    }
+
+    It 'escapes a pipe in the key output so the row keeps its columns' {
+        $fixture = Build-RunnerFixture @{ 'AC1-pipe.ps1' = "# Base: same`nparam([string] `$Repo, [string] `$Out)`n'PASS: a|b'`nexit 0" }
+
+        $run = Invoke-Runner $fixture.Path $fixture.Head
+
+        $run.Rows[0].Key | Should -BeExactly 'PASS: a\|b'
+    }
+
+    It 'removes its worktree after the run' {
+        $fixture = Build-RunnerFixture @{ 'AC1-shout.ps1' = $script:Shout }
+
+        Invoke-Runner $fixture.Path $fixture.Base | Out-Null
+
+        @(Invoke-FixtureGit $fixture.Path @('worktree', 'list')).Count | Should -Be 1
+    }
 }
