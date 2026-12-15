@@ -129,7 +129,8 @@ jobs:
             dist/hearth-${{ env.VERSION }}-linux-x64.tar.gz
       - name: Remove the draft release that release-please made
         run: |
-          for id in $(gh api "repos/$GH_REPO/releases?per_page=100" --jq '.[] | select(.draft and .tag_name == env.TAG) | .id'); do
+          ids="$(gh api "repos/$GH_REPO/releases?per_page=100" --jq '.[] | select(.draft and .tag_name == env.TAG) | .id')"
+          for id in $ids; do
             gh api -X DELETE "repos/$GH_REPO/releases/$id"
           done
       - name: Publish the release
