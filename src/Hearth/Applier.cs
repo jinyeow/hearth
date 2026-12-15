@@ -8,6 +8,8 @@ public static class Applier
 
     public const string BackupFolderName = "backups";
 
+    private const string BackupTimestampFormat = "yyyyMMdd'T'HHmmssfff'Z'";
+
     public static void Apply(Plan plan, Manifest manifest, State state, HostEnvironment host)
     {
         State current = RecordUnchanged(plan, manifest, state, host);
@@ -82,11 +84,27 @@ public static class Applier
         string backupFolder = Path.Combine(
             host.StateDirectory,
             BackupFolderName,
-            DateTime.UtcNow.ToString("yyyyMMdd'T'HHmmssfff'Z'", CultureInfo.InvariantCulture));
+            DateTime.UtcNow.ToString(BackupTimestampFormat, CultureInfo.InvariantCulture));
         foreach (PlanEntry entry in entries.Where(entry => Links.IsReadableFile(entry.Placement.TargetPath)))
         {
             BackUp(entry.Placement.TargetPath, backupFolder);
         }
+    }
+
+    public static (IReadOnlyList<string> Deleted, int Kept) PruneBackups(int keep, HostEnvironment host)
+    {
+        List<string> backups = Directory.EnumerateDirectories(Path.Combine(host.StateDirectory, BackupFolderName))
+            .Select(path => Path.GetFileName(path))
+            .Where(name => DateTime.TryParseExact(name, BackupTimestampFormat, CultureInfo.InvariantCulture, DateTimeStyles.None, out _))
+            .Order(StringComparer.Ordinal)
+            .ToList();
+        List<string> deleted = backups.Take(Math.Max(0, backups.Count - keep)).ToList();
+        foreach (string name in deleted)
+        {
+            Directory.Delete(Path.Combine(host.StateDirectory, BackupFolderName, name), recursive: true);
+        }
+
+        return (deleted, backups.Count - deleted.Count);
     }
 
     private static void BackUp(string target, string backupFolder)

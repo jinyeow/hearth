@@ -279,8 +279,8 @@ public class CaptureTests
 
     [Theory]
     [Trait("AC", "Capture-AC10")]
-    [InlineData("Usage: hearth <plan|apply|import|capture> ", "capture", "--backup")]
-    [InlineData("Usage: hearth <plan|apply|import|capture> ")]
+    [InlineData("Usage: hearth <plan|apply|import|capture|prune-backups> ", "capture", "--backup")]
+    [InlineData("Usage: hearth <plan|apply|import|capture|prune-backups> ")]
     public void Capture_InTheUsageText_IsListedAndRejectsBackup(string expectedError, params string[] args)
     {
         using Sandbox sandbox = new();
