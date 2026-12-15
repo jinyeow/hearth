@@ -4,6 +4,12 @@ on:
   push:
     tags:
       - 'v*'
+  workflow_call:
+    inputs:
+      tag:
+        description: The vMAJOR.MINOR.PATCH tag to release. The tag must exist.
+        required: true
+        type: string
 
 permissions:
   contents: read
@@ -12,17 +18,19 @@ jobs:
   tag:
     runs-on: ubuntu-latest
     outputs:
+      tag: ${{ steps.version.outputs.tag }}
       version: ${{ steps.version.outputs.version }}
     steps:
       - id: version
         env:
-          TAG: ${{ github.ref_name }}
+          TAG: ${{ inputs.tag || github.ref_name }}
         run: |
           semver='^v(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)(-[0-9A-Za-z-]+(\.[0-9A-Za-z-]+)*)?$'
           if [[ ! "$TAG" =~ $semver ]]; then
             echo "::error::The tag '$TAG' is not vMAJOR.MINOR.PATCH with an optional pre-release suffix such as -rc.1."
             exit 1
           fi
+          echo "tag=$TAG" >> "$GITHUB_OUTPUT"
           echo "version=${TAG#v}" >> "$GITHUB_OUTPUT"
 
   build:
@@ -43,6 +51,7 @@ jobs:
     steps:
       - uses: actions/checkout@v7
         with:
+          ref: ${{ needs.tag.outputs.tag }}
           persist-credentials: false
       - uses: actions/setup-dotnet@v6
         with:
@@ -81,7 +90,7 @@ jobs:
       artifact-metadata: write
     env:
       VERSION: ${{ needs.tag.outputs.version }}
-      TAG: ${{ github.ref_name }}
+      TAG: ${{ needs.tag.outputs.tag }}
       GH_TOKEN: ${{ github.token }}
       GH_REPO: ${{ github.repository }}
     steps:
@@ -108,6 +117,11 @@ jobs:
           subject-path: |
             dist/hearth-${{ env.VERSION }}-win-x64.zip
             dist/hearth-${{ env.VERSION }}-linux-x64.tar.gz
+      - name: Remove the draft release that release-please made
+        run: |
+          for id in $(gh api "repos/$GH_REPO/releases?per_page=100" --jq '.[] | select(.draft and .tag_name == env.TAG) | .id'); do
+            gh api -X DELETE "repos/$GH_REPO/releases/$id"
+          done
       - name: Publish the release
         run: |
           prerelease=()
@@ -125,10 +139,11 @@ jobs:
       attestations: read
     env:
       VERSION: ${{ needs.tag.outputs.version }}
-      TAG: ${{ github.ref_name }}
+      TAG: ${{ needs.tag.outputs.tag }}
     steps:
       - uses: actions/checkout@v7
         with:
+          ref: ${{ needs.tag.outputs.tag }}
           persist-credentials: false
       - name: Install curl, ICU and the GitHub CLI
         run: |
@@ -150,8 +165,9 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          gh attestation verify "hearth-$VERSION-win-x64.zip" --repo "$GITHUB_REPOSITORY" --signer-workflow "$GITHUB_REPOSITORY/.github/workflows/release.yml"
-          gh attestation verify "hearth-$VERSION-linux-x64.tar.gz" --repo "$GITHUB_REPOSITORY" --signer-workflow "$GITHUB_REPOSITORY/.github/workflows/release.yml"
+          commit="$(gh api "repos/$GITHUB_REPOSITORY/commits/$TAG" --jq .sha)"
+          gh attestation verify "hearth-$VERSION-win-x64.zip" --repo "$GITHUB_REPOSITORY" --signer-workflow "$GITHUB_REPOSITORY/.github/workflows/release.yml" --source-digest "$commit"
+          gh attestation verify "hearth-$VERSION-linux-x64.tar.gz" --repo "$GITHUB_REPOSITORY" --signer-workflow "$GITHUB_REPOSITORY/.github/workflows/release.yml" --source-digest "$commit"
       - name: Run hearth with no .NET installed
         run: |
           if command -v dotnet; then
