@@ -21,6 +21,7 @@ public static class Cli
             CommandLine commandLine = CommandLine.Parse(args, Verbs);
             Manifest manifest = ManifestLoader.Load(RepoLocator.FindManifest(commandLine.Repo, host), host.Os);
             RequireKnownModules(manifest, commandLine.Arguments);
+            IReadOnlyList<Placement> placements = PlacementResolver.Resolve(manifest, host);
             using FileStream? stateLock = commandLine.Verb == "plan" ? null : StateLock.Acquire(host.StateDirectory);
             State state = State.Load(manifest.RepoRoot, host);
             if (!string.Equals(state.Repo, manifest.RepoRoot, PathComparison.For(host.Os)))
@@ -31,7 +32,7 @@ public static class Cli
 
             state = commandLine.Verb == "plan" ? WriteIntent.Reconcile(state, host) : WriteIntent.Settle(state, host);
 
-            Plan plan = Plan.Create(PlacementResolver.Resolve(manifest, host), state, commandLine.Arguments, manifest.RepoRoot, host.Home, host.Os);
+            Plan plan = Plan.Create(placements, state, commandLine.Arguments, manifest.RepoRoot, host.Home, host.Os);
             return commandLine.Verb switch
             {
                 "plan" => RunPlan(plan, manifest, host),
