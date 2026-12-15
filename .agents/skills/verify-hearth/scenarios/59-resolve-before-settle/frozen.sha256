@@ -1,0 +1,5 @@
+53f1e24395a19834d1cd3f21b818ed6a2fe578928d9f9b9b1cd4fd5e90dcdf86  AC1-apply-manifest-error-keeps-state.ps1
+46b8a1e536f502363aabdeeb218ce8d8a4d75b5e1469186d2bb1981e97834422  AC2-import-manifest-error-keeps-state.ps1
+f1fdf88e404c86caa72809d565f3b28ee02e68a3038424ac05f0b426e5eec763  AC3-capture-manifest-error-keeps-state.ps1
+bc93164eb00323f9347b596b82c87a44177bc582650eef9efb246e5f1b112b9d  AC4-apply-settles-pending-write.ps1
+c08e98f08525fea7889e4321aca7260612458369f487dbea60bf15c4a5c187f8  Kit.ps1
