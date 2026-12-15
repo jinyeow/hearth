@@ -106,6 +106,10 @@ public class InterruptedApplyTests
 
     [Theory]
     [InlineData("{ not json", "invalid pending write: ")]
+    [InlineData("null", "a pending write needs 'target', 'module', 'source' and 'sha256'.")]
+    [InlineData("""{ "module": "git", "source": "git/gitignore", "sha256": "00" }""", "a pending write needs 'target', 'module', 'source' and 'sha256'.")]
+    [InlineData("""{ "target": "/x", "source": "git/gitignore", "sha256": "00" }""", "a pending write needs 'target', 'module', 'source' and 'sha256'.")]
+    [InlineData("""{ "target": "/x", "module": "git", "sha256": "00" }""", "a pending write needs 'target', 'module', 'source' and 'sha256'.")]
     [InlineData("""{ "target": "/x", "module": "git", "source": "git/gitignore" }""", "a pending write needs 'target', 'module', 'source' and 'sha256'.")]
     public void Plan_WithABrokenPendingWrite_FailsNamingTheFile(string pending, string expected)
     {

@@ -55,7 +55,7 @@ public static class WriteIntent
             throw new HearthException($"{path}: invalid pending write: {exception.Message}", exception);
         }
 
-        if (entry is null || entry.Target is null || entry.Module is null || entry.Source is null || entry.Sha256 is null)
+        if (!StateEntry.HasRequiredFields(entry))
         {
             throw new HearthException($"{path}: a pending write needs 'target', 'module', 'source' and 'sha256'.");
         }

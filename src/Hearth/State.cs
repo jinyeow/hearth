@@ -1,8 +1,19 @@
+using System.Diagnostics.CodeAnalysis;
 using System.Text.Json;
 
 namespace Hearth;
 
-public sealed record StateEntry(string Target, string Module, string Source, string Sha256);
+public sealed record StateEntry(string Target, string Module, string Source, string Sha256)
+{
+    internal static bool HasRequiredFields([NotNullWhen(true)] StateEntry? entry)
+    {
+        return entry is not null
+            && entry.Target is not null
+            && entry.Module is not null
+            && entry.Source is not null
+            && entry.Sha256 is not null;
+    }
+}
 
 public sealed record State(int Version, string Repo, IReadOnlyList<StateEntry> Entries)
 {
@@ -38,11 +49,7 @@ public sealed record State(int Version, string Repo, IReadOnlyList<StateEntry> E
             throw new HearthException($"{path}: the State file must have 'version' {SupportedVersion} and an 'entries' list.");
         }
 
-        if (state.Entries.Any(entry => entry is null
-            || entry.Target is null
-            || entry.Module is null
-            || entry.Source is null
-            || entry.Sha256 is null))
+        if (!state.Entries.All(StateEntry.HasRequiredFields))
         {
             throw new HearthException($"{path}: each entry needs 'target', 'module', 'source' and 'sha256'.");
         }
