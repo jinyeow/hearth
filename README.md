@@ -146,6 +146,7 @@ hearth plan   [module...] [--repo <path>]
 hearth apply  [module...] [--repo <path>] [--force|-f] [--backup]
 hearth import [module...] [--repo <path>]
 hearth capture [module...] [--repo <path>] [--force|-f]
+hearth prune-backups [--keep <n>]
 hearth --version
 ```
 
@@ -155,6 +156,7 @@ hearth --version
 - `capture` copies each target that `plan` lists as drift back to its source in the repo, with the target's file mode on Linux, and records it in the State. It stops before any write when a Conflict exists for a target in the Manifest, or when two targets lead to one repo file and hold different content. When a source is a link inside the repo, it writes to the file the link leads to and keeps the link. It never deletes a file in the repo. Review the result with `git diff` in the repo.
 - With `apply`, `--force` makes the repo win for Conflicts and for targets not in the State. With `capture`, `--force` makes this machine win for Conflicts.
 - `--backup` copies each target that `apply` replaces or deletes into a timestamped folder under the State folder.
+- `prune-backups` keeps the newest `--keep` timestamped folders under `backups` in the State folder and deletes the older ones. The default is 5, and `--keep 0` deletes every backup. `--keep` takes a whole number of 0 or more; any other value exits 1. Folders with other names stay. With no `backups` folder, it does nothing. When `backups` is a link, it exits 1 and deletes nothing. It needs no repo. Nothing else deletes a backup.
 - No module names means every Module in the Manifest.
 - `--version` prints `hearth <version>`. It takes no other arguments.
 
@@ -181,7 +183,7 @@ Two environment variables move hearth into a sandbox, for example for tests. Eac
 
 On Linux, the State folder has mode `0700` and its files have mode `0600`. Each deployed target gets the mode of its source file.
 
-`apply`, `import` and `capture` hold the file `hearth.lock` in the State folder while they run. A second `apply`, `import` or `capture` that starts meanwhile exits 1 and changes nothing.
+`apply`, `import`, `capture` and `prune-backups` hold the file `hearth.lock` in the State folder while they run. A second one of these that starts meanwhile exits 1 and changes nothing.
 
 Before `apply` writes a target, it saves the State entry for that target in `pending.json` in the State folder. If a run stops after the write but before the State is saved, the next run records that entry when the target's bytes still match it.
 

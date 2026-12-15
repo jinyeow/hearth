@@ -1,13 +1,18 @@
+using System.Globalization;
+
 namespace Hearth;
 
-public sealed record CommandLine(string Verb, string? Repo, bool Force, bool Backup, IReadOnlyList<string> Arguments)
+public sealed record CommandLine(string Verb, string? Repo, bool Force, bool Backup, int? Keep, IReadOnlyList<string> Arguments)
 {
+    public const int DefaultKeep = 5;
+
     public static CommandLine Parse(string[] args, IReadOnlyCollection<string> verbs)
     {
         string? verb = null;
         string? repo = null;
         bool force = false;
         bool backup = false;
+        int? keep = null;
         List<string> arguments = [];
         for (int index = 0; index < args.Length; index++)
         {
@@ -28,6 +33,15 @@ public sealed record CommandLine(string Verb, string? Repo, bool Force, bool Bac
             else if (arg == "--backup")
             {
                 backup = true;
+            }
+            else if (arg == "--keep")
+            {
+                if (index + 1 >= args.Length || !int.TryParse(args[++index], NumberStyles.None, CultureInfo.InvariantCulture, out int count))
+                {
+                    throw new HearthException($"--keep needs a whole number of 0 or more. {Usage(verbs)}");
+                }
+
+                keep = count;
             }
             else if (arg == "--version")
             {
@@ -62,11 +76,26 @@ public sealed record CommandLine(string Verb, string? Repo, bool Force, bool Bac
             throw new HearthException($"--backup applies only to 'hearth apply'. {Usage(verbs)}");
         }
 
-        return new CommandLine(verb, repo, force, backup, arguments);
+        if (keep is not null && verb != "prune-backups")
+        {
+            throw new HearthException($"--keep applies only to 'hearth prune-backups'. {Usage(verbs)}");
+        }
+
+        if (verb == "prune-backups" && arguments.Count > 0)
+        {
+            throw new HearthException($"'hearth prune-backups' takes no module names. {Usage(verbs)}");
+        }
+
+        if (verb == "prune-backups" && repo is not null)
+        {
+            throw new HearthException($"'hearth prune-backups' takes no --repo. {Usage(verbs)}");
+        }
+
+        return new CommandLine(verb, repo, force, backup, keep, arguments);
     }
 
     private static string Usage(IReadOnlyCollection<string> verbs)
     {
-        return $"Usage: hearth <{string.Join('|', verbs)}> [module...] [--repo <path>] [--force] [--backup] | hearth --version";
+        return $"Usage: hearth <{string.Join('|', verbs)}> [module...] [--repo <path>] [--force] [--backup] [--keep <n>] | hearth --version";
     }
 }

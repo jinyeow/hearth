@@ -7,8 +7,8 @@ public class CommandLineTests
     [Theory]
     [InlineData("--repo needs a path.", "plan", "--repo")]
     [InlineData("Unknown option '--dry-run'.", "plan", "--dry-run")]
-    [InlineData("Usage: hearth <plan|apply|import|capture> [module...] [--repo <path>] [--force] [--backup] | hearth --version")]
-    [InlineData("Usage: hearth <plan|apply|import|capture>", "deploy")]
+    [InlineData("Usage: hearth <plan|apply|import|capture|prune-backups> [module...] [--repo <path>] [--force] [--backup] [--keep <n>] | hearth --version")]
+    [InlineData("Usage: hearth <plan|apply|import|capture|prune-backups>", "deploy")]
     [InlineData("--force applies only to 'hearth apply' and 'hearth capture'.", "plan", "--force")]
     [InlineData("--backup applies only to 'hearth apply'.", "import", "--backup")]
     public void Run_WithInvalidArguments_FailsWithUsageError(string expectedError, params string[] args)

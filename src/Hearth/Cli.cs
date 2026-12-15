@@ -4,7 +4,7 @@ namespace Hearth;
 
 public static class Cli
 {
-    private static readonly string[] Verbs = ["plan", "apply", "import", "capture"];
+    private static readonly string[] Verbs = ["plan", "apply", "import", "capture", "prune-backups"];
 
     public static int Run(string[] args, HostEnvironment host)
     {
@@ -19,6 +19,11 @@ public static class Cli
         {
             host = host.WithOverrides();
             CommandLine commandLine = CommandLine.Parse(args, Verbs);
+            if (commandLine.Verb == "prune-backups")
+            {
+                return RunPruneBackups(commandLine.Keep ?? CommandLine.DefaultKeep, host);
+            }
+
             Manifest manifest = ManifestLoader.Load(RepoLocator.FindManifest(commandLine.Repo, host), host.Os);
             RequireKnownModules(manifest, commandLine.Arguments);
             IReadOnlyList<Placement> placements = PlacementResolver.Resolve(manifest, host);
@@ -91,6 +96,25 @@ public static class Cli
 
         Applier.Apply(plan, manifest, state, host);
         return plan.Count(PlanAction.Unmanaged) > 0 ? 3 : 0;
+    }
+
+    private static int RunPruneBackups(int keep, HostEnvironment host)
+    {
+        if (!Directory.Exists(Path.Combine(host.StateDirectory, Applier.BackupFolderName)))
+        {
+            host.Output.WriteLine("Prune: 0 deleted, 0 kept.");
+            return 0;
+        }
+
+        using FileStream stateLock = StateLock.Acquire(host.StateDirectory);
+        (IReadOnlyList<string> deleted, int kept) = Applier.PruneBackups(keep, host);
+        foreach (string name in deleted)
+        {
+            host.Output.WriteLine($"deleted {name}");
+        }
+
+        host.Output.WriteLine($"Prune: {deleted.Count} deleted, {kept} kept.");
+        return 0;
     }
 
     private static int RunImport(Plan plan, Manifest manifest, State state, HostEnvironment host)
