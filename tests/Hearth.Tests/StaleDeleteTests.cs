@@ -282,6 +282,49 @@ public class StaleDeleteTests
         Assert.True(Directory.Exists(Path.Combine(sandbox.Home, ".config", "nvim")));
     }
 
+    [Fact]
+    public void Apply_WhenAnEmptiedStaleFolderIsALink_KeepsTheLink()
+    {
+        using Sandbox sandbox = new();
+        sandbox.ApplyStandardFixture();
+        string lua = Path.Combine(sandbox.Home, ".config", "nvim", "lua");
+        string elsewhere = Path.Combine(sandbox.Root, "elsewhere");
+        Directory.CreateDirectory(elsewhere);
+        Directory.Delete(lua, recursive: true);
+        Directory.CreateSymbolicLink(lua, elsewhere);
+        WriteGitOnlyManifest(sandbox);
+
+        RunResult apply = sandbox.Run("apply", "--repo", sandbox.Repo);
+
+        Assert.Equal(0, apply.ExitCode);
+        Assert.NotNull(new DirectoryInfo(lua).LinkTarget);
+        Assert.True(Directory.Exists(elsewhere));
+    }
+
+    [Theory]
+    [InlineData("")]
+    [InlineData("relative")]
+    public void Apply_WhenTheRecordedTargetRootDoesNotHoldTheTarget_RemovesNoFolder(string targetRoot)
+    {
+        using Sandbox sandbox = new();
+        sandbox.ApplyStandardFixture();
+        string statePath = Path.Combine(sandbox.State, "state.json");
+        JsonNode state = JsonNode.Parse(File.ReadAllText(statePath))!;
+        foreach (JsonNode? entry in state["entries"]!.AsArray())
+        {
+            entry!["targetRoot"] = targetRoot;
+        }
+
+        File.WriteAllText(statePath, state.ToJsonString());
+        File.Delete(Path.Combine(sandbox.Repo, "nvim", "lua", "keymaps.lua"));
+        File.Delete(Path.Combine(sandbox.Repo, "nvim", "lua", "options.lua"));
+
+        RunResult apply = sandbox.Run("apply", "--repo", sandbox.Repo);
+
+        Assert.Equal(0, apply.ExitCode);
+        Assert.True(Directory.Exists(Path.Combine(sandbox.Home, ".config", "nvim", "lua")));
+    }
+
     private static void WriteGitOnlyManifest(Sandbox sandbox)
     {
         sandbox.WriteManifest("""
