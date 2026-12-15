@@ -29,7 +29,7 @@ public sealed record Plan(IReadOnlyList<PlanEntry> Entries)
             .ToList();
         foreach (StateEntry stale in state.Entries.Where(entry => InScope(entry.Module) && !placements.Any(placement => string.Equals(placement.TargetPath, entry.Target, comparison))))
         {
-            Placement placement = new(stale.Module, Path.Combine(repoRoot, stale.Source), stale.Target, RootOf(stale, os));
+            Placement placement = new(stale.Module, Path.Combine(repoRoot, stale.Source), stale.Target, RootOf(stale));
             entries.Add(new PlanEntry(placement, ClassifyStale(stale), Removed: true, Links.HasLinkedFolder(stale.Target, home, os)));
         }
 
@@ -69,9 +69,9 @@ public sealed record Plan(IReadOnlyList<PlanEntry> Entries)
         return Entries.Count(entry => entry.Action == action);
     }
 
-    private static string RootOf(StateEntry stale, HostOs os)
+    private static string RootOf(StateEntry stale)
     {
-        return stale.TargetRoot is { } root && Path.IsPathFullyQualified(root) && PathComparison.IsWithin(stale.Target, root, os)
+        return stale.TargetRoot is { } root && Path.IsPathFullyQualified(root)
             ? root
             : stale.Target;
     }

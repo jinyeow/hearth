@@ -304,9 +304,11 @@ public class StaleDeleteTests
     [Theory]
     [InlineData("")]
     [InlineData("relative")]
+    [InlineData("{root}/elsewhere")]
     public void Apply_WhenTheRecordedTargetRootDoesNotHoldTheTarget_RemovesNoFolder(string targetRoot)
     {
         using Sandbox sandbox = new();
+        targetRoot = targetRoot.Replace("{root}", sandbox.Root, StringComparison.Ordinal);
         sandbox.ApplyStandardFixture();
         string statePath = Path.Combine(sandbox.State, "state.json");
         JsonNode state = JsonNode.Parse(File.ReadAllText(statePath))!;
