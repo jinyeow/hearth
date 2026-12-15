@@ -41,6 +41,11 @@
               "minProperties": 1
             }
           ]
+        },
+        "onlyIfParentExists": {
+          "description": "When true, the placement is skipped on a machine where the target's parent folder does not exist: plan lists it as skip and apply writes nothing and creates no folder. For a folder source, the parent is the parent of the target folder.",
+          "type": "boolean",
+          "default": false
         }
       },
       "additionalProperties": false

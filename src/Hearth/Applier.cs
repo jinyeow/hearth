@@ -15,9 +15,14 @@ public static class Applier
         State current = RecordUnchanged(plan, manifest, state, host);
         foreach (PlanEntry entry in plan.Entries.Where(entry => entry.Action == PlanAction.Delete))
         {
-            if (!entry.UnderLinkedFolder && File.Exists(entry.Placement.TargetPath))
+            if (!entry.UnderLinkedFolder)
             {
-                TargetWriter.Delete(entry.Placement.TargetPath);
+                if (File.Exists(entry.Placement.TargetPath))
+                {
+                    TargetWriter.Delete(entry.Placement.TargetPath);
+                }
+
+                TargetWriter.RemoveEmptyFolders(entry.Placement.TargetPath, entry.Placement.TargetRoot, host.Os);
             }
 
             current = current.Without(entry.Placement.TargetPath, host.Os);
@@ -128,7 +133,8 @@ public static class Applier
             Placement placement = entry.Placement;
             byte[] content = File.ReadAllBytes(placement.TargetPath);
             string hash = ContentHash.Of(content);
-            if (current.Find(placement.TargetPath, host.Os)?.Sha256 != hash)
+            StateEntry? recorded = current.Find(placement.TargetPath, host.Os);
+            if (recorded?.Sha256 != hash || !string.Equals(recorded.TargetRoot, placement.TargetRoot, PathComparison.For(host.Os)))
             {
                 StoreContent(hash, content, host);
                 current = current.With(Record(placement, manifest, hash), host.Os);
@@ -142,7 +148,7 @@ public static class Applier
     private static StateEntry Record(Placement placement, Manifest manifest, string hash)
     {
         string source = Path.GetRelativePath(manifest.RepoRoot, placement.SourcePath).Replace('\\', '/');
-        return new StateEntry(placement.TargetPath, placement.Module, source, hash);
+        return new StateEntry(placement.TargetPath, placement.Module, source, hash, placement.TargetRoot);
     }
 
     private static void StoreContent(string hash, byte[] content, HostEnvironment host)
