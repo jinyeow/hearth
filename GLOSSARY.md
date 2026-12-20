@@ -55,3 +55,7 @@ _Avoid_: foreign file, existing file
 **Conflict**:
 A target with **Drift** whose desired content has also changed, so an **Apply** would lose the change made on the machine. A changed source and a removed **Placement** both change the desired content. A target that already holds its source's content is not a **Conflict**, because no change is lost.
 _Avoid_: collision, clash
+
+**Delete guard**:
+The rule that stops an **Apply** whose **Plan** would delete more than five targets and more than half of the targets in the **State** that it covers.
+_Avoid_: max-delete, safety threshold
