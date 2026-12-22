@@ -8,7 +8,7 @@ Remove-Source -Repo $dotfiles -Module 'a' -Count 6
 
 $scoped = Invoke-Hearth -Hearth $hearth -Sandbox $sandbox -RepoPath $dotfiles -Arguments @('apply', 'a')
 $afterScoped = Get-TargetCount -Sandbox $sandbox -Module 'a'
-if ($scoped.ExitCode -ne 3 -or -not (Test-GuardLine -Run $scoped -Deletes 6 -Targets 8) -or $afterScoped -ne 8)
+if ($scoped.ExitCode -ne 4 -or -not (Test-GuardLine -Run $scoped -Deletes 6 -Targets 8) -or $afterScoped -ne 8)
 {
     "FAIL: apply a did not stop at the Delete guard (exit $($scoped.ExitCode), $afterScoped targets left in a)"
     exit 1

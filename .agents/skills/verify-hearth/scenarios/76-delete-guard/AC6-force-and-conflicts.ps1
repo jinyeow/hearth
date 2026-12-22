@@ -11,7 +11,7 @@ foreach ($index in 1..3)
 Remove-Source -Repo $dotfiles -Module 'a' -Count 9
 
 $plain = Invoke-Hearth -Hearth $hearth -Sandbox $sandbox -RepoPath $dotfiles -Arguments @('apply')
-if ($plain.ExitCode -ne 3 -or $plain.Output -notmatch 'Apply is blocked by 3 conflict' -or -not (Test-GuardLine -Run $plain -Deletes 6 -Targets 10))
+if ($plain.ExitCode -ne 4 -or $plain.Output -notmatch 'Apply is blocked by 3 conflict' -or -not (Test-GuardLine -Run $plain -Deletes 6 -Targets 10))
 {
     "FAIL: apply did not print both blocked lines (exit $($plain.ExitCode))"
     exit 1
@@ -21,7 +21,7 @@ $forced = Invoke-Hearth -Hearth $hearth -Sandbox $sandbox -RepoPath $dotfiles -A
 $left = Get-TargetCount -Sandbox $sandbox -Module 'a'
 $edited = Get-Content -LiteralPath (Join-Path $sandbox.Home 'a/f01.txt') -Raw
 "Targets left: $left, f01.txt holds '$edited'"
-if ($forced.ExitCode -ne 3 -or -not (Test-GuardLine -Run $forced -Deletes 9 -Targets 10) -or $left -ne 10 -or $edited -ne 'edited')
+if ($forced.ExitCode -ne 4 -or -not (Test-GuardLine -Run $forced -Deletes 9 -Targets 10) -or $left -ne 10 -or $edited -ne 'edited')
 {
     "FAIL: apply --force did not stop at the Delete guard (exit $($forced.ExitCode), $left targets left)"
     exit 1

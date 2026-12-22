@@ -11,7 +11,7 @@ $run = Invoke-Hearth -Hearth $hearth -Sandbox $sandbox -RepoPath $dotfiles -Argu
 
 $left = Get-TargetCount -Sandbox $sandbox -Module 'a'
 "Targets left: $left"
-if ($run.ExitCode -ne 3 -or -not (Test-GuardLine -Run $run -Deletes 6 -Targets 10))
+if ($run.ExitCode -ne 4 -or -not (Test-GuardLine -Run $run -Deletes 6 -Targets 10))
 {
     "FAIL: apply did not stop at the Delete guard (exit $($run.ExitCode), $left targets left)"
     exit 1

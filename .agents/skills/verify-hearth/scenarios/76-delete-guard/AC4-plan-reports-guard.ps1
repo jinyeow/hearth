@@ -8,10 +8,10 @@ Remove-Source -Repo $dotfiles -Module 'a' -Count 6
 
 $run = Invoke-Hearth -Hearth $hearth -Sandbox $sandbox -RepoPath $dotfiles -Arguments @('plan')
 
-if ($run.ExitCode -ne 3 -or -not (Test-GuardLine -Run $run -Deletes 6 -Targets 10))
+if ($run.ExitCode -ne 4 -or -not (Test-GuardLine -Run $run -Deletes 6 -Targets 10))
 {
     "FAIL: plan did not report the Delete guard (exit $($run.ExitCode))"
     exit 1
 }
-'PASS: plan reported the Delete guard and exited 3'
+'PASS: plan reported the Delete guard and exited 4'
 exit 0

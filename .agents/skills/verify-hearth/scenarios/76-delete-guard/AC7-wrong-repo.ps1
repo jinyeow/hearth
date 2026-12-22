@@ -10,7 +10,7 @@ $run = Invoke-Hearth -Hearth $hearth -Sandbox $sandbox -RepoPath $other -Argumen
 
 $left = Get-TargetCount -Sandbox $sandbox -Module 'a'
 "Targets of repo-a left: $left"
-if ($run.ExitCode -ne 3 -or -not (Test-GuardLine -Run $run -Deletes 8 -Targets 8) -or $left -ne 8)
+if ($run.ExitCode -ne 4 -or -not (Test-GuardLine -Run $run -Deletes 8 -Targets 8) -or $left -ne 8)
 {
     "FAIL: apply on another repo did not stop at the Delete guard (exit $($run.ExitCode), $left targets left)"
     exit 1
